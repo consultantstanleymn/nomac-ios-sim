@@ -1,0 +1,411 @@
+use nomac::fail::*;
+use nomac::look::*;
+use nomac::runner::*;
+use serde_json::{json, Value};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+const HELP: &str = "nomac 0.1.0: agent CLI for the x86Sim iOS simulator on Linux
+
+usage: nomac [--text] <command> [args]
+
+  status                      load, memory, device state, app in front
+  doctor                      check the setup, print the next fix
+  settle [--max-load N] [--timeout S]   wait until the machine is quiet
+  run TARGET [--bundle ID] [--timeout S] install (if a .app path), launch, bring to front, wait until ready
+  look [--all] [--hints] [--limit N]   compact screen: app elements only, rev (change signature), changed
+  do VERB ARGS...             tap, type, fill, press, swipe, scroll, key, open, app, home ...  [--verify]
+  expect TARGET [--timeout S] [--contains T] ...   assert on screen (exit 1 when false)
+  shot [OUT.png] [--raw] [--allow-private]   clean screenshot; blocked if a denied name shows
+  sdk PATH                    SDK and minimum OS recorded in a built binary or .app
+  x86sim ARGS...              pass through to x86sim
+
+Output: one JSON object {ok,data|error,ms}. Exit: 0 ok, 1 assertion, 2 usage, 3 device busy, 4 timeout, 5 setup.
+Env: NOMAC_USER (default iossim, '-' for none), NOMAC_X86SIM_DIR, NOMAC_PHONE (default work), NOMAC_DENY (comma list).
+";
+
+fn now_ms() -> u128 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
+}
+
+fn take_flag(args: &mut Vec<String>, name: &str) -> bool {
+    if let Some(i) = args.iter().position(|a| a == name) {
+        args.remove(i);
+        true
+    } else {
+        false
+    }
+}
+
+fn take_val(args: &mut Vec<String>, name: &str) -> Option<String> {
+    let i = args.iter().position(|a| a == name)?;
+    if i + 1 < args.len() {
+        let v = args.remove(i + 1);
+        args.remove(i);
+        Some(v)
+    } else {
+        None
+    }
+}
+
+fn num(args: &mut Vec<String>, name: &str, default: u64) -> Result<u64, Fail> {
+    match take_val(args, name) {
+        None => Ok(default),
+        Some(v) => v.parse().map_err(|_| Fail::usage(format!("{} needs a number", name))),
+    }
+}
+
+fn load1() -> f64 {
+    std::fs::read_to_string("/proc/loadavg")
+        .ok()
+        .and_then(|s| s.split_whitespace().next().and_then(|v| v.parse().ok()))
+        .unwrap_or(0.0)
+}
+
+fn meminfo_mb(key: &str) -> u64 {
+    std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|s| {
+            s.lines().find(|l| l.starts_with(key)).and_then(|l| l.split_whitespace().nth(1).and_then(|v| v.parse::<u64>().ok()))
+        })
+        .map(|kb| kb / 1024)
+        .unwrap_or(0)
+}
+
+fn cache_file(name: &str) -> std::path::PathBuf {
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".into());
+    let d = std::path::Path::new(&home).join(".cache/nomac");
+    let _ = std::fs::create_dir_all(&d);
+    d.join(name)
+}
+
+fn trim(s: &str, n: usize) -> String {
+    let t = s.trim();
+    if t.chars().count() <= n { t.to_string() } else { format!("{}...", t.chars().take(n).collect::<String>()) }
+}
+
+fn deny_list() -> Vec<String> {
+    let mut v: Vec<String> = std::env::var("NOMAC_DENY").unwrap_or_default().split(',').map(|s| s.trim().to_string()).collect();
+    let home = std::env::var("HOME").unwrap_or_default();
+    if let Ok(t) = std::fs::read_to_string(format!("{}/.config/nomac/deny.txt", home)) {
+        v.extend(t.lines().map(|l| l.trim().to_string()));
+    }
+    v.retain(|s| !s.is_empty() && !s.starts_with('#'));
+    v
+}
+
+fn cmd_settle(args: &mut Vec<String>) -> R {
+    let max: f64 = take_val(args, "--max-load").and_then(|v| v.parse().ok()).unwrap_or(6.0);
+    let secs = num(args, "--timeout", 300)?;
+    let t0 = Instant::now();
+    loop {
+        let l = load1();
+        if l <= max {
+            return Ok(json!({"load": l, "waited_s": t0.elapsed().as_secs()}));
+        }
+        if t0.elapsed() >= Duration::from_secs(secs) {
+            return Err(Fail::timeout(format!("load stayed at {:.1}, above {}", l, max))
+                .hint("an AOT rebuild or a build may be running; check `top` or raise --max-load"));
+        }
+        std::thread::sleep(Duration::from_secs(5));
+    }
+}
+
+fn cmd_look(r: &Runner, args: &mut Vec<String>) -> Result<(Value, Option<String>), Fail> {
+    let all = take_flag(args, "--all");
+    let hints = take_flag(args, "--hints");
+    let limit = num(args, "--limit", 60)? as usize;
+    let secs = num(args, "--timeout", 90)?;
+    let snap = r.snapshot(secs)?;
+    let mut c = compact_h(&snap, all, limit, hints);
+    let f = cache_file(&format!("rev-{}", r.phone));
+    let prev = std::fs::read_to_string(&f).unwrap_or_default();
+    let rev = c["rev"].as_str().unwrap_or("").to_string();
+    c["changed"] = json!(prev.trim() != rev);
+    let _ = std::fs::write(&f, &rev);
+    let text = to_text(&c);
+    Ok((c, Some(text)))
+}
+
+fn cmd_status(r: &Runner) -> R {
+    let mut d = json!({"load": load1(), "mem_available_mb": meminfo_mb("MemAvailable:"), "phone": r.phone});
+    match r.snapshot(60) {
+        Ok(s) => {
+            let c = compact(&s, false, 0);
+            d["device"] = json!("responding");
+            d["front"] = c["app"].clone();
+            d["elements"] = c["count"].clone();
+            d["busy"] = c["busy"].clone();
+        }
+        Err(e) => {
+            d["device"] = json!("unresponsive");
+            d["detail"] = json!(e.msg);
+        }
+    }
+    Ok(d)
+}
+
+fn cmd_doctor(r: &Runner) -> R {
+    let mut checks: Vec<Value> = vec![];
+    let mut add = |name: &str, ok: bool, detail: String| checks.push(json!({"name": name, "ok": ok, "detail": detail}));
+    add("runner", true, format!("user={:?} dir={} phone={}", r.user, r.dir, r.phone));
+    let dev = r.x86sim(&["device", "list"], 60)?;
+    add("x86sim", dev.code == 0, trim(&format!("{}{}", dev.stdout, dev.stderr), 300));
+    let l = load1();
+    add("load", l < 8.0, format!("{:.1} (heavy steps need under 6; run `nomac settle`)", l));
+    let m = meminfo_mb("MemAvailable:");
+    add("memory", m >= 5000, format!("{} MB available (a phone uses 4 to 5 GB)", m));
+    match r.snapshot(60) {
+        Ok(s) => add("device", true, format!("responding, front {}", compact(&s, false, 0)["app"])),
+        Err(e) => add("device", false, format!("{} ({})", e.msg, e.hint.unwrap_or_default())),
+    }
+    let bad: Vec<&Value> = checks.iter().filter(|c| c["ok"] == json!(false)).collect();
+    let next = if bad.is_empty() { "all good".to_string() } else { format!("fix first: {}", bad[0]["name"].as_str().unwrap_or("")) };
+    Ok(json!({"checks": checks, "next": next}))
+}
+
+fn cmd_do(r: &Runner, args: &mut Vec<String>) -> R {
+    let verify = take_flag(args, "--verify");
+    let secs = num(args, "--timeout", 120)?;
+    let mut words: Vec<String> = if args.len() == 1 { split_words(&args[0]) } else { args.clone() };
+    if words.is_empty() {
+        return Err(Fail::usage("do needs a verb, for example: nomac do tap \"Sign in\""));
+    }
+    let verb = words[0].clone();
+    const OK: [&str; 17] = ["tap", "long-press", "type", "fill", "drag", "scroll", "scroll-to", "swipe", "set-value", "key", "press", "open", "app", "home", "lock", "openurl", "terminate"];
+    if !OK.contains(&verb.as_str()) {
+        return Err(Fail::usage(format!("unknown verb '{}'", verb)).hint(format!("allowed: {}", OK.join(", "))));
+    }
+    if (verb == "tap" || verb == "long-press") && !words.iter().any(|w| w == "--after") {
+        words.push("--after".into());
+        words.push("none".into());
+    }
+    let before = if verify { Some(rev_now(r)?) } else { None };
+    let refs: Vec<&str> = words.iter().map(|s| s.as_str()).collect();
+    let o = r.x86sim(&refs, secs)?;
+    if o.code != 0 {
+        return Err(Fail::new("action", 1, trim(&format!("{}{}", o.stdout, o.stderr), 400)).hint("check the target with `nomac look`"));
+    }
+    let mut d = json!({"verb": verb, "output": trim(&o.stdout, 400)});
+    if let Some(b) = before {
+        let a = rev_now(r)?;
+        d["changed"] = json!(a != b);
+        d["rev"] = json!(a);
+    }
+    Ok(d)
+}
+
+fn rev_now(r: &Runner) -> Result<String, Fail> {
+    let s = r.snapshot(90)?;
+    Ok(compact(&s, false, 0)["rev"].as_str().unwrap_or("").to_string())
+}
+
+fn cmd_expect(r: &Runner, args: &mut Vec<String>) -> R {
+    if args.is_empty() {
+        return Err(Fail::usage("expect needs a target, for example: nomac expect \"text:Welcome\""));
+    }
+    let t = args.iter().position(|a| a == "--timeout").and_then(|i| args.get(i + 1)).and_then(|v| v.parse::<u64>().ok()).unwrap_or(10);
+    let mut full = vec!["expect".to_string()];
+    full.extend(args.iter().cloned());
+    let refs: Vec<&str> = full.iter().map(|s| s.as_str()).collect();
+    let o = r.x86sim(&refs, t + 60)?;
+    let text = trim(&format!("{}{}", o.stdout, o.stderr), 500);
+    match o.code {
+        0 => Ok(json!({"passed": true, "output": trim(o.stdout.lines().next().unwrap_or(""), 200)})),
+        1 => Err(Fail::assert(text).hint("run `nomac look` to see what is on screen")),
+        _ => Err(Fail::new("device", EXIT_BUSY, text)),
+    }
+}
+
+fn cmd_shot(r: &Runner, args: &mut Vec<String>) -> R {
+    let raw = take_flag(args, "--raw");
+    let allow = take_flag(args, "--allow-private");
+    let out = args.first().cloned().unwrap_or_else(|| format!("./nomac-{}.png", now_ms() / 1000));
+    let deny = deny_list();
+    if !deny.is_empty() && !allow {
+        let s = r.snapshot(90)?;
+        let mut text = String::new();
+        for e in s["elements"].as_array().unwrap_or(&vec![]) {
+            for k in ["label", "value", "id"] {
+                if let Some(v) = e[k].as_str() {
+                    text.push_str(v);
+                    text.push('\n');
+                }
+            }
+        }
+        let hits = deny_hits(&text, &deny);
+        if !hits.is_empty() {
+            return Err(Fail::new("redact", 1, format!("screen shows denied names: {}", hits.join(", ")))
+                .hint("change the screen, or pass --allow-private for a private copy"));
+        }
+    }
+    if !raw {
+        let _ = r.x86sim(&["status_bar", "override", "--time", "9:41", "--wifiBars", "3", "--cellularBars", "4", "--operatorName", "", "--batteryState", "charged", "--batteryLevel", "100"], 60);
+    }
+    let tmp = format!("/tmp/nomac-{}-{}.png", std::process::id(), now_ms());
+    let o = r.x86sim(&["screenshot", &tmp], 120)?;
+    if o.code != 0 {
+        return Err(Fail::new("device", EXIT_BUSY, trim(&o.stderr, 300)).hint("run `nomac settle`, then retry"));
+    }
+    let bytes = r.take_file(&tmp)?;
+    if bytes.len() < 100 {
+        return Err(Fail::new("device", EXIT_BUSY, "screenshot is empty"));
+    }
+    std::fs::write(&out, &bytes).map_err(|e| Fail::new("io", 1, format!("cannot write {}: {}", out, e)))?;
+    Ok(json!({"path": out, "bytes": bytes.len()}))
+}
+
+fn user_apps(r: &Runner) -> Result<Vec<String>, Fail> {
+    let o = r.x86sim(&["listapps"], 90)?;
+    Ok(o.stdout
+        .lines()
+        .filter_map(|l| {
+            let t: Vec<&str> = l.split_whitespace().collect();
+            if t.len() >= 2 && t[1] == "User" { Some(t[0].to_string()) } else { None }
+        })
+        .collect())
+}
+
+fn cmd_run(r: &Runner, args: &mut Vec<String>) -> R {
+    let bundle_flag = take_val(args, "--bundle");
+    let secs = num(args, "--timeout", 300)?;
+    let target = args.first().cloned().ok_or_else(|| Fail::usage("run needs an .app path or a bundle id"))?;
+    let t0 = Instant::now();
+    let is_path = target.ends_with(".app") || std::path::Path::new(&target).exists();
+    let mut installed = false;
+    let bundle;
+    if is_path {
+        let before = user_apps(r)?;
+        let mut path = target.clone();
+        if r.user.is_some() && !path.starts_with(&r.home) {
+            let name = std::path::Path::new(&path).file_name().and_then(|n| n.to_str()).unwrap_or("app.app").to_string();
+            let inbox = format!("{}/nomac-inbox", r.home);
+            let dest = format!("{}/{}", inbox, name);
+            let u = r.user.clone().unwrap_or_default();
+            let sh = format!("rm -rf '{d}' && mkdir -p '{i}' && cp -a \"$1\" '{d}' && chown -R {u} '{i}'", d = dest, i = inbox, u = u);
+            let st = std::process::Command::new("sudo").args(["-n", "bash", "-c", &sh, "_", &path]).status().map_err(|e| Fail::setup(e.to_string()))?;
+            if !st.success() {
+                return Err(Fail::setup("could not copy the app to the sandbox inbox").hint("needs passwordless sudo"));
+            }
+            path = dest;
+        }
+        let o = r.x86sim(&["install", &path], secs)?;
+        if o.code != 0 {
+            return Err(Fail::new("install", 1, trim(&format!("{}{}", o.stdout, o.stderr), 400)));
+        }
+        installed = true;
+        let after = user_apps(r)?;
+        let new: Vec<&String> = after.iter().filter(|a| !before.contains(a)).collect();
+        bundle = match (&bundle_flag, new.len()) {
+            (Some(b), _) => b.clone(),
+            (None, 1) => new[0].clone(),
+            _ => return Err(Fail::usage("cannot tell the bundle id (reinstall or several new apps)").hint("pass --bundle ID")),
+        };
+    } else {
+        bundle = bundle_flag.unwrap_or(target);
+    }
+    let _ = r.x86sim(&["terminate", &bundle], 60);
+    let l = r.x86sim(&["launch", &bundle], 90);
+    if let Err(e) = &l {
+        if e.code != "timeout" {
+            return Err(Fail::new("launch", 1, e.msg.clone()));
+        }
+    }
+    let mut fronted = false;
+    loop {
+        if let Ok(s) = r.snapshot(60) {
+            let c = compact(&s, false, 0);
+            if c["app"].as_str() == Some(bundle.as_str()) && c["count"].as_u64().unwrap_or(0) > 0 {
+                return Ok(json!({"bundle": bundle, "installed": installed, "ready": true, "elements": c["count"], "waited_s": t0.elapsed().as_secs()}));
+            }
+            if !fronted && t0.elapsed() > Duration::from_secs(10) {
+                let _ = r.x86sim(&["app", &bundle], 60);
+                fronted = true;
+            }
+        }
+        if t0.elapsed() >= Duration::from_secs(secs) {
+            return Err(Fail::timeout(format!("{} did not show elements within {}s", bundle, secs))
+                .hint("run `nomac settle`, then `nomac look`; check `x86sim logs BUNDLEID` for a crash"));
+        }
+        std::thread::sleep(Duration::from_secs(3));
+    }
+}
+
+fn cmd_sdk(r: &Runner, args: &mut Vec<String>) -> R {
+    let p = args.first().cloned().ok_or_else(|| Fail::usage("sdk needs a path to a binary or .app"))?;
+    let script = r#"p="$1"; [ -d "$p" ] && p="$p/$(basename "$p" .app)"
+O=$(ls "$HOME"/.local/share/x86sim-dev/toolchains/*/usr/bin/llvm-objdump 2>/dev/null | head -1)
+[ -x "$O" ] || { echo "no llvm-objdump" >&2; exit 9; }
+"$O" --macho --private-headers "$p""#;
+    let o = r.shell(script, &[&p], 60)?;
+    if o.code != 0 {
+        return Err(Fail::setup(trim(&o.stderr, 300)).hint("the path must be readable by the sandbox user, for example under /home/iossim"));
+    }
+    match parse_build_version(&o.stdout) {
+        Some((plat, sdk, minos)) => Ok(json!({"platform": plat, "sdk": sdk, "minos": minos})),
+        None => Err(Fail::new("parse", 1, "no LC_BUILD_VERSION found")),
+    }
+}
+
+fn emit(res: Result<(Value, Option<String>), Fail>, text: bool, t0: Instant) -> i32 {
+    let ms = t0.elapsed().as_millis() as u64;
+    match res {
+        Ok((d, t)) => {
+            if text {
+                match t {
+                    Some(t) => print!("{}", t),
+                    None => println!("{}", serde_json::to_string_pretty(&d).unwrap_or_default()),
+                }
+            } else {
+                println!("{}", json!({"ok": true, "data": d, "ms": ms}));
+            }
+            0
+        }
+        Err(e) => {
+            if text {
+                eprintln!("error [{}]: {}{}", e.code, e.msg, e.hint.as_ref().map(|h| format!("\nhint: {}", h)).unwrap_or_default());
+            } else {
+                println!("{}", json!({"ok": false, "error": e.to_json(), "ms": ms}));
+            }
+            e.exit
+        }
+    }
+}
+
+fn run() -> Result<(Value, Option<String>), Fail> {
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    take_flag(&mut args, "--text");
+    if args.is_empty() || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
+        return Ok((json!({"help": HELP}), Some(HELP.to_string())));
+    }
+    let cmd = args.remove(0);
+    if cmd == "--version" || cmd == "version" {
+        return Ok((json!({"version": env!("CARGO_PKG_VERSION")}), Some(format!("nomac {}\n", env!("CARGO_PKG_VERSION")))));
+    }
+    if cmd == "settle" {
+        return cmd_settle(&mut args).map(|d| (d, None));
+    }
+    let r = Runner::from_env()?;
+    match cmd.as_str() {
+        "status" => cmd_status(&r).map(|d| (d, None)),
+        "doctor" => cmd_doctor(&r).map(|d| (d, None)),
+        "look" => cmd_look(&r, &mut args),
+        "do" => cmd_do(&r, &mut args).map(|d| (d, None)),
+        "expect" => cmd_expect(&r, &mut args).map(|d| (d, None)),
+        "shot" => cmd_shot(&r, &mut args).map(|d| (d, None)),
+        "run" => cmd_run(&r, &mut args).map(|d| (d, None)),
+        "sdk" => cmd_sdk(&r, &mut args).map(|d| (d, None)),
+        "x86sim" => {
+            let refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+            let o = r.x86sim(&refs, 300)?;
+            Ok((json!({"code": o.code, "stdout": o.stdout, "stderr": o.stderr}), Some(o.stdout)))
+        }
+        other => Err(Fail::usage(format!("unknown command '{}'", other)).hint("try `nomac help`")),
+    }
+}
+
+fn main() {
+    let t0 = Instant::now();
+    let text = std::env::args().any(|a| a == "--text");
+    let code = emit(run(), text, t0);
+    std::process::exit(code);
+}
