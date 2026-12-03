@@ -28,8 +28,8 @@ extracts of the manual steps. Read each one before you run it. They are not test
 1. `scripts/00-create-sandbox-user.sh` : locked-password sandbox user. x86Sim is young, GPL and unaudited.
 2. As that user, extract x86Sim, `source scripts/env.sh`, then `xs x86sim check` and `xs x86sim dev setup`.
 3. Copy `templates/react-native.config.js` into a throwaway copy of your app. Run `xs x86sim dev pod ios install`.
-4. `scripts/10-patch-lipo-shim.sh` and `scripts/20-patch-ld64-sdk-override.sh`.
-5. `LINK_SDK_VERSION_OVERRIDE=26.4 xs x86sim dev build`.
+4. `scripts/10-patch-lipo-shim.sh`. Add the UIScene life cycle to the app: `templates/SceneDelegate.swift` and `templates/uiscene-manifest.plist.fragment`.
+5. `xs x86sim dev build`. The binary records SDK 27.0. No override is needed.
 6. `scripts/30-sign-and-install.sh App.app templates/ent.plist` (edit the plist first).
 7. `scripts/40-simulator-settings.sh`, then `xs x86sim dev metro ./app`.
 

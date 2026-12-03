@@ -71,7 +71,7 @@ The commands look simple. Getting there took many small fixes. Each one was a pl
 | pod install errors | Plist parsing differed on Linux. Patched the scripts the pods call. |
 | Linker segfault | Two Google ML Kit pods crash the Linux linker. I excluded them from autolinking for the simulator build only. |
 | llvm-lipo not found | A build script phase expected it. I changed the lipo shim to fall back to the toolset copy. |
-| Crash at launch (SIGTRAP) | Recent iOS requires apps built with a new SDK to use the scene life cycle. The linker recorded an old SDK version. I made the linker trampoline accept an override and rebuilt with SDK 26.4. |
+| Crash at launch (SIGTRAP) | iOS 27 requires apps linked against the iOS 27 SDK to use the scene life cycle. First I faked an older SDK version in the linker (26.4). Later I did the real fix: a `SceneDelegate` and a scene manifest. The app now links as SDK 27.0 and launches. |
 | Keychain error | The secure store needs a keychain entitlement. I signed the app ad hoc with rcodesign and an entitlements file. |
 | Blank login card | A delayed Reanimated fade never finished in the simulator. I made it settle at once, in the sandbox copy only. |
 | Message bar invisible | The native blur view hid its children. Turning on Reduce Transparency gives the opaque fallback. |
@@ -151,7 +151,7 @@ This section is written for coding agents. A plain Markdown copy is at [/ios-on-
 
     # 4 build. Expect: Debug-iphonesimulator/App.app
     ./AppRun x86sim dev pod ios install
-    LINK_SDK_VERSION_OVERRIDE=26.4 ./AppRun x86sim dev build
+    ./AppRun x86sim dev build   # records SDK 27.0 once the app has a SceneDelegate
 
     # 5 sign, then install. Expect: app icon on the home screen.
     rcodesign sign --entitlements-xml-file ent.plist App.app
@@ -181,7 +181,7 @@ This section is written for coding agents. A plain Markdown copy is at [/ios-on-
 
 | Message | Action |
 |----|----|
-| UIScene life cycle is required | Rebuild with `LINK_SDK_VERSION_OVERRIDE=26.4`. |
+| UIScene life cycle is required | Add `SceneDelegate` and the scene manifest (see `templates/`). |
 | A required entitlement is not present | Sign with the entitlements file, then reinstall. |
 | llvm-lipo: not found, exit 127 | Point the lipo shim at the toolset lipo. |
 | ld64.lld segfault | Exclude the ML Kit pods in `react-native.config.js`, then run pod install. |
@@ -201,3 +201,16 @@ This section is written for coding agents. A plain Markdown copy is at [/ios-on-
 **x86Sim** makes the simulator possible. **[xtool](https://github.com/xtool-org/xtool)** provides the Swift toolchain path. **Darling** and **dynarmic** do the hard work underneath.
 
 Earlier case studies on this site: [a voice tutor built on Linux](/aurelia-ios/) and [openGym](/opengym-ios/).
+
+## SDK 27 proof (2026-12-03)
+
+Two apps were built against `iPhoneSimulator27.0.sdk` from Xcode 27 and run in the iOS 27.2 simulator on Linux.
+Neither uses a linker override.
+
+| App | What it shows | Binary header |
+|----|----|----|
+| `examples/sdk27-proof` (SwiftUI) | Liquid Glass card and `.glassProminent` button, `UIDevice.systemVersion` = 27.2 | `LC_BUILD_VERSION sdk 27.0 minos 27.0` |
+| Expo SDK 57 / RN 0.86 dev client | Launches to the dev launcher, no SIGTRAP | `sdk 27.0` (minos 16.5) |
+
+Check it yourself: `llvm-objdump --macho --private-headers App | grep -A4 LC_BUILD_VERSION`.
+Screenshot: `docs/img/sdk27-liquid-glass.png`.
