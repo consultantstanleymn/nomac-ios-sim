@@ -111,6 +111,20 @@ impl Runner {
         self.finish(self.wrap(secs, script, args))
     }
 
+    /// Start or stop the device: `x86sim-aot --device NAME sim start|stop`.
+    pub fn sim(&self, action: &str, secs: u64) -> Result<Out, Fail> {
+        if let Some(f) = &self.fake {
+            let mut c = Command::new(f);
+            c.args(["sim", action]);
+            return self.finish(c);
+        }
+        let script = format!(
+            "export X86SIM_DARLING_MODE=userns HOME='{h}'; cd '{d}' && exec ./AppRun aot --device '{p}' sim \"$1\"",
+            h = self.home, d = self.dir, p = self.phone
+        );
+        self.finish(self.wrap(secs, &script, &[action]))
+    }
+
     /// Read a file the sandbox user wrote, then delete it.
     pub fn take_file(&self, path: &str) -> Result<Vec<u8>, Fail> {
         if !safe(path) {
@@ -138,6 +152,10 @@ impl Runner {
 
     pub fn snapshot(&self, secs: u64) -> Result<Value, Fail> {
         let o = self.x86sim(&["snapshot", "--json"], secs)?;
+        let all = format!("{}{}", o.stdout, o.stderr);
+        if all.contains(" is off") {
+            return Err(Fail::new("device_off", EXIT_BUSY, format!("device {} is off", self.phone)).hint("run `nomac up` (a phone needs 4 to 5 GB of free memory)"));
+        }
         parse_json(&o.stdout).ok_or_else(|| {
             Fail::new("device", EXIT_BUSY, "snapshot did not return JSON")
                 .hint(format!("{}", o.stderr.lines().next().unwrap_or("device may be booting or hung; try `nomac settle`")))

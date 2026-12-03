@@ -8,10 +8,12 @@ const HELP: &str = "nomac 0.1.0: agent CLI for the x86Sim iOS simulator on Linux
 
 usage: nomac [--text] <command> [args]
 
+  up [--force] [--timeout S]  start the device and wait until it answers (refuses when memory is short)
+  down                        stop the device
   status                      load, memory, device state, app in front
   doctor                      check the setup, print the next fix
   settle [--max-load N] [--timeout S]   wait until the machine is quiet
-  run TARGET [--bundle ID] [--timeout S] install (if a .app path), launch, bring to front, wait until ready
+  run TARGET [--bundle ID] [--start] [--timeout S] install (if a .app path), launch, bring to front, wait until ready
   look [--all] [--hints] [--limit N]   compact screen: app elements only, rev (change signature), changed
   do VERB ARGS...             tap, type, fill, press, swipe, scroll, key, open, app, home ...  [--verify] [--unsafe]
   expect TARGET [--timeout S] [--contains T] ...   assert on screen (exit 1 when false)
@@ -129,6 +131,43 @@ fn cmd_look(r: &Runner, args: &mut Vec<String>) -> Result<(Value, Option<String>
     Ok((c, Some(text)))
 }
 
+fn cmd_up(r: &Runner, args: &mut Vec<String>) -> R {
+    let force = take_flag(args, "--force");
+    let secs = num(args, "--timeout", 600)?;
+    match r.snapshot(60) {
+        Ok(_) => return Ok(json!({"already": true, "phone": r.phone})),
+        Err(e) if e.code != "device_off" && e.code != "device" => return Err(e),
+        Err(_) => {}
+    }
+    let mem = meminfo_mb("MemAvailable:");
+    if mem < 4500 && !force {
+        return Err(Fail::new("memory", EXIT_BUSY, format!("only {} MB available; a phone needs 4 to 5 GB", mem))
+            .hint("close other work first, or pass --force"));
+    }
+    let t0 = Instant::now();
+    let o = r.sim("start", secs)?;
+    if o.code != 0 {
+        return Err(Fail::new("start", 1, trim(&format!("{}{}", o.stdout, o.stderr), 300)).hint("run `nomac doctor`"));
+    }
+    loop {
+        if r.snapshot(60).is_ok() {
+            return Ok(json!({"started": true, "phone": r.phone, "waited_s": t0.elapsed().as_secs()}));
+        }
+        if t0.elapsed() >= Duration::from_secs(secs) {
+            return Err(Fail::timeout(format!("{} did not answer within {}s of starting", r.phone, secs)).hint("a first boot is CPU heavy; run `nomac settle`"));
+        }
+        std::thread::sleep(Duration::from_secs(5));
+    }
+}
+
+fn cmd_down(r: &Runner) -> R {
+    let o = r.sim("stop", 120)?;
+    if o.code != 0 {
+        return Err(Fail::new("stop", 1, trim(&format!("{}{}", o.stdout, o.stderr), 300)));
+    }
+    Ok(json!({"stopped": true, "phone": r.phone}))
+}
+
 fn cmd_status(r: &Runner) -> R {
     let mut d = json!({"load": load1(), "mem_available_mb": meminfo_mb("MemAvailable:"), "phone": r.phone});
     match r.snapshot(60) {
@@ -140,8 +179,11 @@ fn cmd_status(r: &Runner) -> R {
             d["busy"] = c["busy"].clone();
         }
         Err(e) => {
-            d["device"] = json!("unresponsive");
+            d["device"] = json!(if e.code == "device_off" { "off" } else { "unresponsive" });
             d["detail"] = json!(e.msg);
+            if let Some(h) = e.hint {
+                d["hint"] = json!(h);
+            }
         }
     }
     Ok(d)
@@ -293,7 +335,11 @@ fn user_apps(r: &Runner) -> Result<Vec<String>, Fail> {
 fn cmd_run(r: &Runner, args: &mut Vec<String>) -> R {
     let bundle_flag = take_val(args, "--bundle");
     let secs = num(args, "--timeout", 300)?;
+    let start = take_flag(args, "--start");
     let target = args.first().cloned().ok_or_else(|| Fail::usage("run needs an .app path or a bundle id"))?;
+    if start {
+        cmd_up(r, &mut vec![])?;
+    }
     let t0 = Instant::now();
     let is_path = target.ends_with(".app") || std::path::Path::new(&target).exists();
     let mut installed = false;
@@ -435,6 +481,8 @@ fn run() -> Result<(Value, Option<String>), Fail> {
     let r = Runner::from_env()?;
     match cmd.as_str() {
         "status" => cmd_status(&r).map(|d| (d, None)),
+        "up" => cmd_up(&r, &mut args).map(|d| (d, None)),
+        "down" => cmd_down(&r).map(|d| (d, None)),
         "doctor" => cmd_doctor(&r).map(|d| (d, None)),
         "look" => cmd_look(&r, &mut args),
         "do" => cmd_do(&r, &mut args).map(|d| (d, None)),

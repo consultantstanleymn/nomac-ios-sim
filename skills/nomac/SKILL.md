@@ -10,7 +10,7 @@ Exit codes: 0 ok, 1 assertion or action failed, 2 usage, 3 device busy, 4 timeou
 
 ## The loop
 
-1. `nomac status`. If the device is unresponsive, run `nomac settle`, then try again.
+1. `nomac status`. If the device is `off`, run `nomac up`. If it is unresponsive, run `nomac settle`, then try again.
 2. `nomac run BUNDLE_ID` (or a `.app` path). Wait for `"ready":true`.
 3. `nomac look`. Use `label` or `ref` as the target. `changed:false` means the screen is the same as the last look.
 4. `nomac do tap "Label"`, `nomac do fill "Email=a@b.c" --submit`. The call is safe to repeat: after a timeout it checks the screen before it taps again.

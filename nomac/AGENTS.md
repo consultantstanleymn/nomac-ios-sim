@@ -2,7 +2,7 @@
 
 The loop: **run, look, do, expect, shot**.
 
-1. `nomac status` once. If `device` is `unresponsive`, run `nomac settle` and try again.
+1. `nomac status` once. If `device` is `off`, run `nomac up`. If it is `unresponsive`, run `nomac settle` and try again.
 2. `nomac run BUNDLE_OR_APP` and wait for `"ready":true`.
 3. `nomac look`. Read `elements`. Use `label` or `ref` as the target.
 4. `nomac do tap "Label"` or `nomac do fill "Email=a@b.c" --submit`. Add `--verify` when you must know the screen changed.
