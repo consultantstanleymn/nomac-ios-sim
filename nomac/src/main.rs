@@ -13,9 +13,10 @@ usage: nomac [--text] <command> [args]
   settle [--max-load N] [--timeout S]   wait until the machine is quiet
   run TARGET [--bundle ID] [--timeout S] install (if a .app path), launch, bring to front, wait until ready
   look [--all] [--hints] [--limit N]   compact screen: app elements only, rev (change signature), changed
-  do VERB ARGS...             tap, type, fill, press, swipe, scroll, key, open, app, home ...  [--verify]
+  do VERB ARGS...             tap, type, fill, press, swipe, scroll, key, open, app, home ...  [--verify] [--unsafe]
   expect TARGET [--timeout S] [--contains T] ...   assert on screen (exit 1 when false)
   shot [OUT.png] [--raw] [--allow-private]   clean screenshot; blocked if a denied name shows
+  build DIR [--entitlements F] patch (UIScene, ML Kit), build for the simulator, check SDK 27
   test FLOW [--junit OUT.xml] run a flow file (one nomac command per line), stop at the first failure
   mcp                         MCP server on stdio (tools: status, run, look, do, expect, shot, settle, sdk)
   sdk PATH                    SDK and minimum OS recorded in a built binary or .app
@@ -167,6 +168,7 @@ fn cmd_doctor(r: &Runner) -> R {
 
 fn cmd_do(r: &Runner, args: &mut Vec<String>) -> R {
     let verify = take_flag(args, "--verify");
+    let safe = !take_flag(args, "--unsafe");
     let secs = num(args, "--timeout", 120)?;
     let mut words: Vec<String> = if args.len() == 1 { split_words(&args[0]) } else { args.clone() };
     if words.is_empty() {
@@ -181,16 +183,37 @@ fn cmd_do(r: &Runner, args: &mut Vec<String>) -> R {
         words.push("--after".into());
         words.push("none".into());
     }
-    let before = if verify { Some(rev_now(r)?) } else { None };
+    // Safe mode: if the call times out, do not repeat it blind. A tap that timed out may have landed.
+    // Compare the screen signature: changed means it landed; unchanged means it is safe to try once more.
+    let before = if verify || safe { rev_now(r).ok() } else { None };
     let refs: Vec<&str> = words.iter().map(|s| s.as_str()).collect();
-    let o = r.x86sim(&refs, secs)?;
-    if o.code != 0 {
-        return Err(Fail::new("action", 1, trim(&format!("{}{}", o.stdout, o.stderr), 400)).hint("check the target with `nomac look`"));
+    let mut attempts = 1;
+    let mut recovered = false;
+    let o = loop {
+        match r.x86sim(&refs, secs) {
+            Ok(o) if o.code == 0 => break o,
+            Ok(o) => {
+                return Err(Fail::new("action", 1, trim(&format!("{}{}", o.stdout, o.stderr), 400)).hint("check the target with `nomac look`"));
+            }
+            Err(e) if e.code == "timeout" && safe && attempts < 2 => {
+                std::thread::sleep(Duration::from_secs(3));
+                let after = rev_now(r).ok();
+                if before.is_some() && after.is_some() && before != after {
+                    recovered = true;
+                    break nomac::runner::Out { code: 0, stdout: "timed out, but the screen changed: the action landed".into(), stderr: String::new() };
+                }
+                attempts += 1;
+            }
+            Err(e) => return Err(e),
+        }
+    };
+    let mut d = json!({"verb": verb, "output": trim(&o.stdout, 400), "attempts": attempts});
+    if recovered {
+        d["recovered"] = json!(true);
     }
-    let mut d = json!({"verb": verb, "output": trim(&o.stdout, 400)});
-    if let Some(b) = before {
+    if verify {
         let a = rev_now(r)?;
-        d["changed"] = json!(a != b);
+        d["changed"] = json!(Some(&a) != before.as_ref());
         d["rev"] = json!(a);
     }
     Ok(d)
@@ -348,8 +371,21 @@ O=$(ls "$HOME"/.local/share/x86sim-dev/toolchains/*/usr/bin/llvm-objdump 2>/dev/
     }
 }
 
+fn trace(argv: &[String], ok: bool, code: &str, ms: u64) {
+    use std::io::Write;
+    let line = json!({"ts": now_ms() as u64, "args": argv, "ok": ok, "code": code, "ms": ms});
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(cache_file("trace.jsonl")) {
+        let _ = writeln!(f, "{}", line);
+    }
+}
+
 fn emit(res: Result<(Value, Option<String>), Fail>, text: bool, t0: Instant) -> i32 {
     let ms = t0.elapsed().as_millis() as u64;
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    match &res {
+        Ok(_) => trace(&argv, true, "ok", ms),
+        Err(e) => trace(&argv, false, e.code, ms),
+    }
     match res {
         Ok((d, t)) => {
             if text {
@@ -382,6 +418,10 @@ fn run() -> Result<(Value, Option<String>), Fail> {
     let cmd = args.remove(0);
     if cmd == "--version" || cmd == "version" {
         return Ok((json!({"version": env!("CARGO_PKG_VERSION")}), Some(format!("nomac {}\n", env!("CARGO_PKG_VERSION")))));
+    }
+    if cmd == "build" {
+        let r = Runner::from_env()?;
+        return nomac::build::cmd_build(&r, &mut args).map(|d| (d, None));
     }
     if cmd == "mcp" {
         nomac::extra::cmd_mcp();

@@ -116,3 +116,37 @@ fn mcp_lists_and_calls_tools() {
     assert!(t.contains("com.example.app"));
     assert_eq!(lines[2]["result"]["isError"], false);
 }
+
+fn state(name: &str) -> String {
+    let p = std::env::temp_dir().join(name);
+    for ext in ["", ".tried", ".changed"] {
+        let _ = std::fs::remove_file(format!("{}{}", p.display(), ext));
+    }
+    p.display().to_string()
+}
+
+#[test]
+fn do_retries_a_timeout_when_the_screen_did_not_change() {
+    let st = state("nomac-fake-retry");
+    let (code, v) = nomac(&["do", "tap", "Continue"], &[("FAKE_STATE", &st)]);
+    assert_eq!(code, 0);
+    assert_eq!(v["data"]["attempts"], 2);
+    assert!(v["data"].get("recovered").is_none());
+}
+
+#[test]
+fn do_does_not_repeat_a_tap_that_landed() {
+    let st = state("nomac-fake-landed");
+    let (code, v) = nomac(&["do", "tap", "Continue"], &[("FAKE_STATE", &st), ("FAKE_MODE", "landed")]);
+    assert_eq!(code, 0);
+    assert_eq!(v["data"]["attempts"], 1);
+    assert_eq!(v["data"]["recovered"], true);
+}
+
+#[test]
+fn do_unsafe_fails_on_timeout() {
+    let st = state("nomac-fake-unsafe");
+    let (code, v) = nomac(&["do", "tap", "Continue", "--unsafe"], &[("FAKE_STATE", &st)]);
+    assert_eq!(code, 4);
+    assert_eq!(v["error"]["code"], "timeout");
+}

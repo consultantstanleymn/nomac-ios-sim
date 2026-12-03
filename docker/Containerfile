@@ -1,0 +1,22 @@
+# nomac + x86Sim for CI. Holds only nomac and tools. x86Sim and Apple's runtime are downloaded at first run
+# (see nomac-setup) into a volume, so the image carries nothing from Apple.
+#
+#   podman build -f docker/Containerfile -t nomac .
+#   podman run --rm -it --device /dev/kvm --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
+#       -v nomac-data:/home/sim nomac nomac-setup
+FROM registry.fedoraproject.org/fedora:44 AS build
+RUN dnf -y install cargo rust gcc && dnf clean all
+WORKDIR /src
+COPY nomac nomac
+COPY templates templates
+RUN cd nomac && cargo build --release --locked
+
+FROM registry.fedoraproject.org/fedora:44
+RUN dnf -y install python3 curl ca-certificates tar findutils coreutils bash procps-ng file openssl iproute vulkan-loader mesa-vulkan-drivers && dnf clean all \
+ && useradd -m sim
+COPY --from=build /src/nomac/target/release/nomac /usr/local/bin/nomac
+COPY docker/nomac-setup.sh /usr/local/bin/nomac-setup
+USER sim
+WORKDIR /home/sim
+ENV NOMAC_USER=- NOMAC_HOME=/home/sim NOMAC_X86SIM_DIR=/home/sim/dl/squashfs-root X86SIM_DARLING_MODE=userns
+CMD ["nomac", "help"]
