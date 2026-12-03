@@ -1,0 +1,17 @@
+name: nomac
+on:
+  push:
+    paths: ["nomac/**", "templates/**", ".github/workflows/nomac.yml"]
+  pull_request:
+    paths: ["nomac/**", "templates/**"]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test (unit and integration against a fake x86sim, no device needed)
+        working-directory: nomac
+        run: cargo test --locked
+      - name: Release build size
+        working-directory: nomac
+        run: cargo build --release --locked && ls -l target/release/nomac
