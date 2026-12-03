@@ -44,8 +44,27 @@ Typical result: 13 elements in 1.5 KB.
 Environment: `NOMAC_USER` (`-` for none), `NOMAC_X86SIM_DIR`, `NOMAC_PHONE`, `NOMAC_DENY` (comma list of names that must
 not appear in a screenshot; also `~/.config/nomac/deny.txt`).
 
+## Measured (2026-12-03, MacBook Pro 2015, iPhone 15 Pro simulator, iOS 27.2)
+
+| Item | Result |
+|---|---|
+| Flow `examples/sdk27-sample.flow` (run, expect, tap, expect, screenshot) | 20 of 20 passed |
+| Time per flow | median 13.8 s, range 13.4 to 15.6 s |
+| `look`, `status`, `expect` (idle machine) | about 0.2 to 0.4 s each |
+| Tap | about 1 s |
+| Binary size | about 540 KB |
+
+Run it again with `nomac test examples/sdk27-sample.flow --junit out.xml`. The load was low (1 to 2). Under load 15 or more, calls are much slower; use `nomac settle`.
+
+## Flow files and MCP
+
+    nomac test login.flow --junit out.xml   # one nomac command per line, stops at the first failure
+    nomac mcp                               # MCP server on stdio, 8 tools (same code as the CLI)
+
+Add to Claude Code: `claude mcp add nomac -- nomac mcp`.
+
 ## Tests
 
-    cargo test        # 9 unit tests + 7 integration tests against a fake x86sim (no device needed)
+    cargo test        # 9 unit tests + 9 integration tests against a fake x86sim (no device needed)
 
 Licence: MIT. nomac only runs the x86sim binary. It contains no x86Sim code (x86Sim is GPL-3).

@@ -1,0 +1,6 @@
+# Launch the SDK 27 sample, tap its button, check the text, take a screenshot.
+run com.example.Sdk27Proof
+expect "iOS 27.2" --timeout 20
+do tap "Liquid Glass button"
+expect "Built on Linux with the iOS 27 SDK" --timeout 20
+shot /tmp/nomac-flow.png

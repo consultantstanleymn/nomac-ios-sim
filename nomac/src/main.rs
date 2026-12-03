@@ -16,6 +16,8 @@ usage: nomac [--text] <command> [args]
   do VERB ARGS...             tap, type, fill, press, swipe, scroll, key, open, app, home ...  [--verify]
   expect TARGET [--timeout S] [--contains T] ...   assert on screen (exit 1 when false)
   shot [OUT.png] [--raw] [--allow-private]   clean screenshot; blocked if a denied name shows
+  test FLOW [--junit OUT.xml] run a flow file (one nomac command per line), stop at the first failure
+  mcp                         MCP server on stdio (tools: status, run, look, do, expect, shot, settle, sdk)
   sdk PATH                    SDK and minimum OS recorded in a built binary or .app
   x86sim ARGS...              pass through to x86sim
 
@@ -380,6 +382,12 @@ fn run() -> Result<(Value, Option<String>), Fail> {
     let cmd = args.remove(0);
     if cmd == "--version" || cmd == "version" {
         return Ok((json!({"version": env!("CARGO_PKG_VERSION")}), Some(format!("nomac {}\n", env!("CARGO_PKG_VERSION")))));
+    }
+    if cmd == "mcp" {
+        nomac::extra::cmd_mcp();
+    }
+    if cmd == "test" {
+        return nomac::extra::cmd_test(&mut args).map(|d| (d, None));
     }
     if cmd == "settle" {
         return cmd_settle(&mut args).map(|d| (d, None));

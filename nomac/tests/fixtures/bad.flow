@@ -1,0 +1,3 @@
+look
+expect missing --timeout 1
+do tap Continue
