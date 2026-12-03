@@ -37,6 +37,10 @@ Full story, facts table, failure lookup and agent runbook: [docs/WRITEUP.md](doc
 Patch list: [docs/PATCHES.md](docs/PATCHES.md).
 Blog post: https://stanley-n.com/ios-on-linux/
 
+## nomac: a CLI for agents
+
+`nomac/` is a small Rust CLI over x86Sim: JSON output, fixed exit codes, `run`, `look`, `do`, `expect`, `shot`, `sdk`. See [nomac/README.md](nomac/README.md) and [nomac/AGENTS.md](nomac/AGENTS.md).
+
 ## For agents
 
 Plain-text index: https://stanley-n.com/llms.txt. Start with `docs/WRITEUP.md`, section "Runbook for agents".

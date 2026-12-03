@@ -1,0 +1,8 @@
+{"phone":"work","platform":"ios","screen":[393.0,852.0],"front":["com.example.app"],"overlay":false,
+ "elements":[
+  {"ref":"e1","role":"heading","label":"Sign in","frame":[48,373,296,34],"app":"com.example.app","layer":"app","oid":"1"},
+  {"ref":"e2","role":"textfield","label":"Email","value":"you@example.com","frame":[49,474,293,40],"layer":"app"},
+  {"ref":"e3","role":"button","label":"Continue","frame":[100,540,190,44],"layer":"app"},
+  {"ref":"e4","role":"key","label":"q","frame":[0,600,30,40],"layer":"app"},
+  {"ref":"e5","role":"text","label":"9:41","frame":[60,20,40,20],"layer":"status"}
+ ],"busy":false,"ms":12}
