@@ -146,7 +146,11 @@ impl Runner {
         if !o.status.success() {
             return Err(Fail::new("io", 1, format!("cannot read {}", path)));
         }
-        let _ = self.shell("rm -f \"$1\"", &[path], 20);
+        if self.user.is_none() {
+            let _ = std::fs::remove_file(path);
+        } else {
+            let _ = self.shell("rm -f \"$1\"", &[path], 20);
+        }
         Ok(o.stdout)
     }
 
