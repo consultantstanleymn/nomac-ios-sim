@@ -79,3 +79,40 @@ fn unknown_command_exits_2() {
     assert_eq!(code, 2);
     assert_eq!(v["ok"], false);
 }
+
+#[test]
+fn flow_runs_and_writes_junit() {
+    let fx = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
+    let j = std::env::temp_dir().join("nomac-test.xml");
+    let (code, v) = nomac(&["test", &format!("{}/ok.flow", fx), "--junit", j.to_str().unwrap()], &[]);
+    assert_eq!(code, 0);
+    assert_eq!(v["data"]["passed"], 3);
+    assert!(std::fs::read_to_string(&j).unwrap().contains("tests=\"3\" failures=\"0\""));
+    let (code, v) = nomac(&["test", &format!("{}/bad.flow", fx), "--junit", j.to_str().unwrap()], &[]);
+    assert_eq!(code, 1);
+    assert_eq!(v["error"]["code"], "assert");
+    let x = std::fs::read_to_string(&j).unwrap();
+    assert!(x.contains("failures=\"1\"") && x.contains("<skipped/>"));
+}
+
+#[test]
+fn mcp_lists_and_calls_tools() {
+    use std::io::Write;
+    use std::process::Stdio;
+    let fake = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fake-x86sim.sh");
+    let mut c = Command::new(env!("CARGO_BIN_EXE_nomac"))
+        .arg("mcp").env("NOMAC_FAKE", fake).env("NOMAC_USER", "-").env("HOME", std::env::temp_dir())
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+    let mut i = c.stdin.take().unwrap();
+    writeln!(i, r#"{{"jsonrpc":"2.0","id":1,"method":"initialize","params":{{}}}}"#).unwrap();
+    writeln!(i, r#"{{"jsonrpc":"2.0","id":2,"method":"tools/list"}}"#).unwrap();
+    writeln!(i, r#"{{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{{"name":"nomac_look","arguments":{{}}}}}}"#).unwrap();
+    drop(i);
+    let o = c.wait_with_output().unwrap();
+    let lines: Vec<Value> = String::from_utf8_lossy(&o.stdout).lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert_eq!(lines[0]["result"]["serverInfo"]["name"], "nomac");
+    assert_eq!(lines[1]["result"]["tools"].as_array().unwrap().len(), 8);
+    let t = lines[2]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(t.contains("com.example.app"));
+    assert_eq!(lines[2]["result"]["isError"], false);
+}

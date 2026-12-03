@@ -1,0 +1,4 @@
+# smoke flow against the fake x86sim
+look
+do tap Continue
+expect Continue --timeout 2
