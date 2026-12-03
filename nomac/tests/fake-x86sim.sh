@@ -2,10 +2,11 @@
 # Stand-in for x86sim in tests. Replays a fixture.
 dir="$(cd "$(dirname "$0")" && pwd)"
 case "$1" in
-  snapshot) cat "$dir/fixtures/snapshot.json" ;;
+  snapshot) if [ -n "$FAKE_STATE" ] && [ -f "$FAKE_STATE.changed" ]; then sed 's/Sign in/Signed in/' "$dir/fixtures/snapshot.json"; else cat "$dir/fixtures/snapshot.json"; fi ;;
   expect) case "$*" in *missing*) echo 'FAIL "missing" (waited 1 s): nothing matches' ; exit 1 ;; *) echo 'PASS "x" after 5 ms: @e3'; echo 'second line' ;; esac ;;
   screenshot) head -c 400 /dev/zero > "$2" ;;
-  tap|type|fill|press|home) echo "did $*" ;;
+  tap) if [ -n "$FAKE_STATE" ] && [ ! -f "$FAKE_STATE.tried" ]; then touch "$FAKE_STATE.tried"; [ "$FAKE_MODE" = landed ] && touch "$FAKE_STATE.changed"; exit 124; fi; echo "did $*" ;;
+  type|fill|press|home) echo "did $*" ;;
   status_bar) echo ok ;;
   listapps) echo "com.example.app  User  Example" ;;
   device) echo "work booted" ;;
