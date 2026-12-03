@@ -150,3 +150,28 @@ fn do_unsafe_fails_on_timeout() {
     assert_eq!(code, 4);
     assert_eq!(v["error"]["code"], "timeout");
 }
+
+#[test]
+fn off_device_is_reported_with_a_hint() {
+    let st = state("nomac-fake-off");
+    let (code, v) = nomac(&["look"], &[("FAKE_OFF", &st)]);
+    assert_eq!(code, 3);
+    assert_eq!(v["error"]["code"], "device_off");
+    assert!(v["error"]["hint"].as_str().unwrap().contains("nomac up"));
+    let (_, s) = nomac(&["status"], &[("FAKE_OFF", &st)]);
+    assert_eq!(s["data"]["device"], "off");
+}
+
+#[test]
+fn up_starts_an_off_device_and_is_idempotent() {
+    let st = state("nomac-fake-up");
+    let _ = std::fs::remove_file(format!("{}.on", st));
+    let (code, v) = nomac(&["up", "--force", "--timeout", "30"], &[("FAKE_OFF", &st)]);
+    assert_eq!(code, 0, "{}", v);
+    assert_eq!(v["data"]["started"], true);
+    let (code, v) = nomac(&["up"], &[("FAKE_OFF", &st)]);
+    assert_eq!(code, 0);
+    assert_eq!(v["data"]["already"], true);
+    let (code, _) = nomac(&["down"], &[]);
+    assert_eq!(code, 0);
+}

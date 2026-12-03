@@ -4,6 +4,7 @@ An agent-friendly CLI for the [x86Sim](https://github.com/x86sim/x86sim) iOS sim
 One small static binary (about 500 KB). It wraps `x86sim`, so you do not need long environment prefixes,
 and every command returns one JSON object with a fixed exit code.
 
+    nomac up                         # start the device (refuses when memory is short)
     nomac run com.example.App        # install (if a .app path), launch, front, wait until ready
     nomac look                       # compact screen: app elements, rev, changed
     nomac do tap "Sign in" --verify  # act, and say if the screen changed
@@ -63,8 +64,20 @@ Run it again with `nomac test examples/sdk27-sample.flow --junit out.xml`. The l
 
 Add to Claude Code: `claude mcp add nomac -- nomac mcp`.
 
+## Container for CI
+
+`docker/Containerfile` builds an image (254 MB) with nomac only. x86Sim is downloaded on first run and its checksum is checked.
+Apple's runtime and SDK are not in the image.
+
+    podman build -f docker/Containerfile -t nomac .
+    podman run --rm -it --device /dev/kvm --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
+        -v nomac-data:/home/sim:U nomac nomac-setup
+
+Checked on 2026-12-03: the image builds, `nomac-setup` verifies and extracts x86Sim, and `x86sim check` passes (Darling runs without root)
+except "Runtimes: none installed". NOT tested: downloading the 8 GB runtime and booting a phone inside the container.
+
 ## Tests
 
-    cargo test        # 9 unit tests + 9 integration tests against a fake x86sim (no device needed)
+    cargo test        # 12 unit tests + 14 integration tests against a fake x86sim (no device needed)
 
 Licence: MIT. nomac only runs the x86sim binary. It contains no x86Sim code (x86Sim is GPL-3).
