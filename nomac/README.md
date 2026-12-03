@@ -33,6 +33,7 @@ and every command returns one JSON object with a fixed exit code.
 `x86sim snapshot --json` is about 330 bytes per element. `nomac look` keeps `ref`, `role`, `label`, `value`, `id`
 and the tap point, and drops keyboard keys, the status bar and long hints (`--all`, `--hints` bring them back).
 It adds `rev`, a hash of the screen. `changed` says if `rev` differs from the last `look`.
+`rev` comes from x86Sim when its build sends one (`rev_source: x86sim`, added by x86Sim PR #173, merged), and from nomac's own hash otherwise.
 Typical result: 13 elements in 1.5 KB.
 
 ## Setup
@@ -78,6 +79,6 @@ except "Runtimes: none installed". NOT tested: downloading the 8 GB runtime and 
 
 ## Tests
 
-    cargo test        # 12 unit tests + 14 integration tests against a fake x86sim (no device needed)
+    cargo test        # 13 unit tests + 14 integration tests against a fake x86sim (no device needed)
 
 Licence: MIT. nomac only runs the x86sim binary. It contains no x86Sim code (x86Sim is GPL-3).
