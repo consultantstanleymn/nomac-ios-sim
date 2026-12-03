@@ -53,7 +53,9 @@ pub fn compact_h(snap: &Value, all: bool, limit: usize, hints: bool) -> Value {
         .collect();
     let total = kept.len();
     let rev_all: Vec<Value> = kept.iter().map(|e| (*e).clone()).collect();
-    let signature = rev(&rev_all);
+    // x86Sim builds that include PR #173 send their own `rev` (schema 1). Use it; hash the elements ourselves for older versions.
+    let engine_rev = snap.get("rev").and_then(|v| v.as_str()).filter(|r| !r.is_empty());
+    let signature = engine_rev.map(|r| r.to_string()).unwrap_or_else(|| rev(&rev_all));
     let out: Vec<Value> = kept
         .iter()
         .take(limit)
@@ -85,6 +87,7 @@ pub fn compact_h(snap: &Value, all: bool, limit: usize, hints: bool) -> Value {
         "count": total,
         "shown": out.len(),
         "rev": signature,
+        "rev_source": if engine_rev.is_some() { "x86sim" } else { "nomac" },
         "elements": out,
     })
 }
@@ -199,6 +202,17 @@ mod tests {
         s2["elements"][0]["hint"] = json!("long hint");
         assert!(compact(&s2, false, 9)["elements"][0].get("hint").is_none());
         assert_eq!(compact_h(&s2, false, 9, true)["elements"][0]["hint"], "long hint");
+    }
+
+    #[test]
+    fn uses_the_engine_rev_when_present() {
+        let mut s2 = snap();
+        s2["schema"] = json!(1);
+        s2["rev"] = json!("00000000000000ab");
+        let c = compact(&s2, false, 9);
+        assert_eq!(c["rev"], "00000000000000ab");
+        assert_eq!(c["rev_source"], "x86sim");
+        assert_eq!(compact(&snap(), false, 9)["rev_source"], "nomac");
     }
 
     #[test]
