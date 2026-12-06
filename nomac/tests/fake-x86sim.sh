@@ -21,6 +21,9 @@ case "$1" in
   status_bar) echo ok ;;
   install) [ -n "$FAKE_INSTALL_LOG" ] && echo "$2" > "$FAKE_INSTALL_LOG"; echo "installed $2" ;;
   terminate|launch|app) echo "did $*" ;;
+  open) printf 'opened %s\nsystem (SBAlertItemWindow) on top:\n@e75 text "Open in \xe2\x80\x9cApp\xe2\x80\x9d?" (197,407)\n@e76 button "Open" (271,462)\napp com.example.app:\n' "$2" ;;
+  privacy) [ -n "$FAKE_DEVICE_FAIL" ] && { echo "x86sim privacy: unknown service $3" >&2; exit 1; }; echo "privacy $*" ;;
+  ui|locale|keychain|location) echo "ok $*" ;;
   listapps) if [ -n "$FAKE_NEW" ]; then case "$*" in *--json*) cat "$fx/listapps.json"; exit 0 ;; esac; fi; echo "com.example.app  User  Example" ;;
   device) echo "work booted" ;;
   sim) echo "sim $2 ok"; if [ -n "$FAKE_OFF" ]; then touch "$FAKE_OFF.on"; fi ;;

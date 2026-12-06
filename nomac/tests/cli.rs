@@ -470,3 +470,79 @@ fn x86sim_passthrough_refuses_screenshots() {
     assert_eq!(code, 2, "{}", v);
     assert!(v["error"]["hint"].as_str().unwrap().contains("nomac shot"));
 }
+
+#[test]
+fn device_open_confirms_the_open_prompt() {
+    let (code, v) = nomac(&["device", "open", "sample://detail/7"], &[]);
+    assert_eq!(code, 0, "{}", v);
+    assert_eq!(v["data"]["confirmed"], true);
+    assert_eq!(
+        v["data"]["x86sim"],
+        serde_json::json!(["open", "sample://detail/7"])
+    );
+}
+
+#[test]
+fn device_failure_exits_1_and_bad_values_exit_2() {
+    let (code, v) = nomac(
+        &["device", "privacy", "grant", "nothing"],
+        &[("FAKE_DEVICE_FAIL", "1")],
+    );
+    assert_eq!(code, 1, "{}", v);
+    assert_eq!(v["error"]["code"], "device_action");
+    let (code, v) = nomac(&["device", "open", "--phone=x"], &[]);
+    assert_eq!(code, 2, "{}", v);
+    let (code, _) = nomac(&["device", "locale", "--help"], &[]);
+    assert_eq!(code, 2);
+}
+
+fn mcp(calls: &[&str], envs: &[(&str, &str)]) -> Vec<Value> {
+    use std::io::Write;
+    use std::process::Stdio;
+    let fake = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fake-x86sim.sh");
+    let mut c = Command::new(env!("CARGO_BIN_EXE_nomac"));
+    c.arg("mcp")
+        .env("NOMAC_FAKE", fake)
+        .env("NOMAC_USER", "-")
+        .env("HOME", std::env::temp_dir())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped());
+    for (k, v) in envs {
+        c.env(k, v);
+    }
+    let mut c = c.spawn().unwrap();
+    let mut i = c.stdin.take().unwrap();
+    for (n, call) in calls.iter().enumerate() {
+        writeln!(
+            i,
+            r#"{{"jsonrpc":"2.0","id":{},"method":"tools/call","params":{}}}"#,
+            n + 1,
+            call
+        )
+        .unwrap();
+    }
+    drop(i);
+    let o = c.wait_with_output().unwrap();
+    String::from_utf8_lossy(&o.stdout)
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect()
+}
+
+#[test]
+fn mcp_device_rejects_a_bad_action() {
+    let r = mcp(
+        &[
+            r#"{"name":"nomac_device","arguments":{"action":"appearance blue"}}"#,
+            r#"{"name":"nomac_device","arguments":{"action":"open --help"}}"#,
+            r#"{"name":"nomac_device","arguments":{"action":"appearance dark"}}"#,
+        ],
+        &[],
+    );
+    for x in &r[..2] {
+        assert_eq!(x["result"]["isError"], true, "{}", x);
+        let t = x["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(t.contains("\"usage\""), "{}", t);
+    }
+    assert_eq!(r[2]["result"]["isError"], false, "{}", r[2]);
+}
