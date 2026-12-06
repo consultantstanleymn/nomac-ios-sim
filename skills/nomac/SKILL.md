@@ -53,4 +53,4 @@ Write one nomac command per line in a `.flow` file. Run `nomac test x.flow --jun
 - Set `NOMAC_DENY` to a list of private names. `shot` then refuses to save a screen that shows them. The check reads the accessibility text (labels, values, ids), not the pixels. A name inside a picture is not found. `nomac x86sim screenshot` is refused, so use `nomac shot`.
 - Stop processes by PID. Do not set `CI=1` for Metro.
 - nomac does not ship Apple files. The user downloads them. See docs/LEGAL.md.
-- Every call is logged to `~/.cache/nomac/trace.jsonl`.
+- Every call is logged to `~/.cache/nomac/trace.jsonl` (mode 600). Text typed with `type`, `fill` and `set-value` is not logged, only its length.

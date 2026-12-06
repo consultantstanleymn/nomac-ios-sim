@@ -730,15 +730,14 @@ O=$(ls "$HOME"/.local/share/x86sim-dev/toolchains/*/usr/bin/llvm-objdump 2>/dev/
 }
 
 fn trace(argv: &[String], ok: bool, code: &str, ms: u64) {
-    use std::io::Write;
-    let line = json!({"ts": now_ms() as u64, "args": argv, "ok": ok, "code": code, "ms": ms});
-    if let Ok(mut f) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(cache_file("trace.jsonl"))
-    {
-        let _ = writeln!(f, "{}", line);
-    }
+    nomac::trace::write(
+        &cache_file("trace.jsonl"),
+        argv,
+        ok,
+        code,
+        now_ms() as u64,
+        ms,
+    );
 }
 
 fn emit(res: Result<(Value, Option<String>), Fail>, text: bool, t0: Instant) -> i32 {

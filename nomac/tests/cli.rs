@@ -573,3 +573,18 @@ fn mcp_shot_path_must_be_a_png_inside_the_work_dir() {
     assert_eq!(r[0]["result"]["isError"], false, "{}", r[0]);
     assert!(p.exists());
 }
+
+#[test]
+fn trace_hides_typed_text_and_is_private() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = scratch("trace");
+    let h = d.to_str().unwrap();
+    let (code, _) = nomac(&["do", "fill", "Password=hunter2"], &[("HOME", h)]);
+    assert_eq!(code, 0);
+    let f = d.join(".cache/nomac/trace.jsonl");
+    let t = std::fs::read_to_string(&f).unwrap();
+    assert!(!t.contains("hunter2"), "{}", t);
+    assert!(t.contains("[redacted: 16 chars]"), "{}", t);
+    let mode = std::fs::metadata(&f).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600);
+}
