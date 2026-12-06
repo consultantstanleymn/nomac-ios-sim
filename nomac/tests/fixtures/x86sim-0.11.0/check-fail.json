@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "ready": false,
+  "checks": [
+    {
+      "name": "Processor",
+      "level": "ok",
+      "detail": "Intel(R) Core(TM) i7-4770HQ CPU @ 2.20GHz, 8 threads"
+    },
+    {
+      "name": "Linux kernel",
+      "level": "ok",
+      "detail": "7.3.3-200.fc44.x86_64"
+    },
+    {
+      "name": "Memory",
+      "level": "ok",
+      "detail": "15 GB"
+    },
+    {
+      "name": "Disk space",
+      "level": "ok",
+      "detail": "56 GB free in /home/iossim/.local/share/x86sim"
+    },
+    {
+      "name": "Graphics (Vulkan)",
+      "level": "ok",
+      "detail": "drivers: asahi, broadcom, dzn, freedreno, intel, intel_hasvk, nouveau, panfrost, powervr_mesa, radeon, virtio"
+    },
+    {
+      "name": "Programs",
+      "level": "ok",
+      "detail": "curl, openssl, setsid, ip, ipsw, 7-Zip"
+    },
+    {
+      "name": "Resource limits",
+      "level": "ok",
+      "detail": "systemd user manager: devices get a disk IO cap and low CPU priority"
+    },
+    {
+      "name": "Apple's simulator parts",
+      "level": "fail",
+      "detail": "Apple's simulator parts (SimulatorHID, CoreSimulatorBridge) are not set up",
+      "fix": "x86sim dev setup sdk --xip PATH"
+    },
+    {
+      "name": "Darling",
+      "level": "ok",
+      "detail": "runs without root (user namespace)"
+    },
+    {
+      "name": "GPU for phones",
+      "level": "warn",
+      "detail": "CPU (llvmpipe) (1 usable)",
+      "fix": "No usable GPU: phones draw on the CPU (lavapipe), slower."
+    },
+    {
+      "name": "Translator",
+      "level": "ok",
+      "detail": "installed, uses the AOT images"
+    },
+    {
+      "name": "Runtime iOS 27.2",
+      "level": "warn",
+      "detail": "24B8117, no AOT image",
+      "fix": "Phones boot but translate everything live (slow first boots). Build it: the launcher's Pre-translate, or x86sim aot --jc /home/iossim/.cache/x86sim/jc-24B8117 build"
+    },
+    {
+      "name": "Limits",
+      "level": "ok",
+      "detail": "1 devices (no limit), 6.6 GB free (needs 3.0), load 12.0 (under 16.0)"
+    }
+  ],
+  "phones": [
+    {
+      "name": "work",
+      "model": "iPhone 15 Pro",
+      "os": "iOS 27.2",
+      "state": "starting",
+      "home": false,
+      "responsive": null,
+      "level": "ok",
+      "detail": "starting (home screen not reached yet)"
+    }
+  ],
+  "limits": {
+    "schema": 1,
+    "limits": {
+      "max_devices": 0,
+      "count_watches": true,
+      "min_free_mb": 3072,
+      "max_load": 16.0,
+      "total_mem_max": "",
+      "device_swap": true,
+      "device_swap_why": "auto: zram only",
+      "settings": {
+        "X86SIM_COUNT_WATCHES": "1",
+        "X86SIM_DEVICE_SWAP": "auto",
+        "X86SIM_MAX_DEVICES": "0",
+        "X86SIM_MAX_LOAD": "2x",
+        "X86SIM_MIN_FREE_MEM": "3G",
+        "X86SIM_TOTAL_MEM_MAX": ""
+      }
+    },
+    "usage": {
+      "devices": 1,
+      "running": [
+        "work"
+      ],
+      "starting": [],
+      "watches": [],
+      "mem_available_mb": 6741,
+      "load1": 12.02,
+      "nproc": 8,
+      "slice": {
+        "memory_current": 4814286848,
+        "memory_max": null
+      }
+    },
+    "can_boot": true,
+    "reasons": []
+  }
+}

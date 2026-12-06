@@ -4,7 +4,10 @@ use std::process::Command;
 fn nomac(args: &[&str], envs: &[(&str, &str)]) -> (i32, Value) {
     let fake = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fake-x86sim.sh");
     let mut c = Command::new(env!("CARGO_BIN_EXE_nomac"));
-    c.args(args).env("NOMAC_FAKE", fake).env("NOMAC_USER", "-").env("HOME", std::env::temp_dir());
+    c.args(args)
+        .env("NOMAC_FAKE", fake)
+        .env("NOMAC_USER", "-")
+        .env("HOME", std::env::temp_dir());
     for (k, v) in envs {
         c.env(k, v);
     }
@@ -20,7 +23,10 @@ fn look_is_compact() {
     assert_eq!(v["ok"], true);
     assert_eq!(v["data"]["app"], "com.example.app");
     assert_eq!(v["data"]["count"], 3);
-    assert_eq!(v["data"]["elements"][2]["at"], serde_json::json!([195, 562]));
+    assert_eq!(
+        v["data"]["elements"][2]["at"],
+        serde_json::json!([195, 562])
+    );
 }
 
 #[test]
@@ -37,7 +43,10 @@ fn look_second_call_is_unchanged() {
 fn do_tap_ok_and_bad_verb() {
     let (code, v) = nomac(&["do", "tap", "Continue"], &[]);
     assert_eq!(code, 0);
-    assert!(v["data"]["output"].as_str().unwrap().contains("did tap Continue --after none"));
+    assert!(v["data"]["output"]
+        .as_str()
+        .unwrap()
+        .contains("did tap Continue --after none"));
     let (code, v) = nomac(&["do", "swim"], &[]);
     assert_eq!(code, 2);
     assert_eq!(v["error"]["code"], "usage");
@@ -47,14 +56,20 @@ fn do_tap_ok_and_bad_verb() {
 fn do_accepts_one_quoted_line() {
     let (code, v) = nomac(&["do", "fill Email=\"a b\""], &[]);
     assert_eq!(code, 0);
-    assert!(v["data"]["output"].as_str().unwrap().contains("did fill Email=a b"));
+    assert!(v["data"]["output"]
+        .as_str()
+        .unwrap()
+        .contains("did fill Email=a b"));
 }
 
 #[test]
 fn expect_pass_is_one_line_and_fail_exits_1() {
     let (code, v) = nomac(&["expect", "Continue"], &[]);
     assert_eq!(code, 0);
-    assert!(!v["data"]["output"].as_str().unwrap().contains("second line"));
+    assert!(!v["data"]["output"]
+        .as_str()
+        .unwrap()
+        .contains("second line"));
     let (code, v) = nomac(&["expect", "missing"], &[]);
     assert_eq!(code, 1);
     assert_eq!(v["error"]["code"], "assert");
@@ -64,11 +79,17 @@ fn expect_pass_is_one_line_and_fail_exits_1() {
 fn shot_blocks_denied_names_and_writes_file() {
     let out = std::env::temp_dir().join("nomac-test-shot.png");
     let _ = std::fs::remove_file(&out);
-    let (code, v) = nomac(&["shot", out.to_str().unwrap()], &[("NOMAC_DENY", "continue")]);
+    let (code, v) = nomac(
+        &["shot", out.to_str().unwrap()],
+        &[("NOMAC_DENY", "continue")],
+    );
     assert_eq!(code, 1);
     assert_eq!(v["error"]["code"], "redact");
     assert!(!out.exists());
-    let (code, _) = nomac(&["shot", out.to_str().unwrap()], &[("NOMAC_DENY", "nothinghere")]);
+    let (code, _) = nomac(
+        &["shot", out.to_str().unwrap()],
+        &[("NOMAC_DENY", "nothinghere")],
+    );
     assert_eq!(code, 0);
     assert!(out.exists());
 }
@@ -84,11 +105,29 @@ fn unknown_command_exits_2() {
 fn flow_runs_and_writes_junit() {
     let fx = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
     let j = std::env::temp_dir().join("nomac-test.xml");
-    let (code, v) = nomac(&["test", &format!("{}/ok.flow", fx), "--junit", j.to_str().unwrap()], &[]);
+    let (code, v) = nomac(
+        &[
+            "test",
+            &format!("{}/ok.flow", fx),
+            "--junit",
+            j.to_str().unwrap(),
+        ],
+        &[],
+    );
     assert_eq!(code, 0);
     assert_eq!(v["data"]["passed"], 3);
-    assert!(std::fs::read_to_string(&j).unwrap().contains("tests=\"3\" failures=\"0\""));
-    let (code, v) = nomac(&["test", &format!("{}/bad.flow", fx), "--junit", j.to_str().unwrap()], &[]);
+    assert!(std::fs::read_to_string(&j)
+        .unwrap()
+        .contains("tests=\"3\" failures=\"0\""));
+    let (code, v) = nomac(
+        &[
+            "test",
+            &format!("{}/bad.flow", fx),
+            "--junit",
+            j.to_str().unwrap(),
+        ],
+        &[],
+    );
     assert_eq!(code, 1);
     assert_eq!(v["error"]["code"], "assert");
     let x = std::fs::read_to_string(&j).unwrap();
@@ -101,15 +140,28 @@ fn mcp_lists_and_calls_tools() {
     use std::process::Stdio;
     let fake = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fake-x86sim.sh");
     let mut c = Command::new(env!("CARGO_BIN_EXE_nomac"))
-        .arg("mcp").env("NOMAC_FAKE", fake).env("NOMAC_USER", "-").env("HOME", std::env::temp_dir())
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        .arg("mcp")
+        .env("NOMAC_FAKE", fake)
+        .env("NOMAC_USER", "-")
+        .env("HOME", std::env::temp_dir())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
     let mut i = c.stdin.take().unwrap();
-    writeln!(i, r#"{{"jsonrpc":"2.0","id":1,"method":"initialize","params":{{}}}}"#).unwrap();
+    writeln!(
+        i,
+        r#"{{"jsonrpc":"2.0","id":1,"method":"initialize","params":{{}}}}"#
+    )
+    .unwrap();
     writeln!(i, r#"{{"jsonrpc":"2.0","id":2,"method":"tools/list"}}"#).unwrap();
     writeln!(i, r#"{{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{{"name":"nomac_look","arguments":{{}}}}}}"#).unwrap();
     drop(i);
     let o = c.wait_with_output().unwrap();
-    let lines: Vec<Value> = String::from_utf8_lossy(&o.stdout).lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    let lines: Vec<Value> = String::from_utf8_lossy(&o.stdout)
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
     assert_eq!(lines[0]["result"]["serverInfo"]["name"], "nomac");
     assert_eq!(lines[1]["result"]["tools"].as_array().unwrap().len(), 8);
     let t = lines[2]["result"]["content"][0]["text"].as_str().unwrap();
@@ -137,7 +189,10 @@ fn do_retries_a_timeout_when_the_screen_did_not_change() {
 #[test]
 fn do_does_not_repeat_a_tap_that_landed() {
     let st = state("nomac-fake-landed");
-    let (code, v) = nomac(&["do", "tap", "Continue"], &[("FAKE_STATE", &st), ("FAKE_MODE", "landed")]);
+    let (code, v) = nomac(
+        &["do", "tap", "Continue"],
+        &[("FAKE_STATE", &st), ("FAKE_MODE", "landed")],
+    );
     assert_eq!(code, 0);
     assert_eq!(v["data"]["attempts"], 1);
     assert_eq!(v["data"]["recovered"], true);
@@ -146,7 +201,10 @@ fn do_does_not_repeat_a_tap_that_landed() {
 #[test]
 fn do_unsafe_fails_on_timeout() {
     let st = state("nomac-fake-unsafe");
-    let (code, v) = nomac(&["do", "tap", "Continue", "--unsafe"], &[("FAKE_STATE", &st)]);
+    let (code, v) = nomac(
+        &["do", "tap", "Continue", "--unsafe"],
+        &[("FAKE_STATE", &st)],
+    );
     assert_eq!(code, 4);
     assert_eq!(v["error"]["code"], "timeout");
 }
@@ -174,4 +232,84 @@ fn up_starts_an_off_device_and_is_idempotent() {
     assert_eq!(v["data"]["already"], true);
     let (code, _) = nomac(&["down"], &[]);
     assert_eq!(code, 0);
+}
+
+fn new_env<'a>() -> Vec<(&'a str, &'a str)> {
+    vec![("FAKE_NEW", "1"), ("FAKE_VERSION", "0.11.0")]
+}
+
+#[test]
+fn look_reads_the_0_11_compact_snapshot() {
+    let (code, v) = nomac(&["look"], &new_env());
+    assert_eq!(code, 0, "{}", v);
+    assert_eq!(v["data"]["app"], "com.apple.mobilecal");
+    assert_eq!(v["data"]["count"], 5);
+    assert_eq!(v["data"]["rev"], "662f0b2fa0351a1d");
+    assert_eq!(v["data"]["elements"][4]["label"], "Continue");
+}
+
+#[test]
+fn look_asks_0_11_for_compact_and_old_for_plain() {
+    // The fake serves the full snapshot when --compact is missing; both must read the same.
+    let (_, new) = nomac(&["look"], &new_env());
+    let (_, old) = nomac(&["look"], &[("FAKE_NEW", "1"), ("FAKE_VERSION", "0.8.1")]);
+    assert_eq!(new["data"]["elements"], old["data"]["elements"]);
+    // Old install answers `version` only through the fake; the old fixture has its own shape.
+    let (code, v) = nomac(&["look"], &[("FAKE_VERSION", "0.8.1")]);
+    assert_eq!(code, 0);
+    assert_eq!(v["data"]["app"], "com.example.app");
+}
+
+#[test]
+fn unknown_version_falls_back_when_compact_is_refused() {
+    let (code, v) = nomac(&["look"], &[("FAKE_STRICT", "1")]);
+    assert_eq!(code, 0, "{}", v);
+    assert_eq!(v["data"]["app"], "com.example.app");
+}
+
+#[test]
+fn doctor_reports_the_version_and_runtime() {
+    let (_, v) = nomac(&["doctor"], &new_env());
+    assert_eq!(v["data"]["x86sim"]["version"], "0.11.0");
+    assert_eq!(v["data"]["x86sim"]["tested"], "0.11.0");
+    assert!(v["data"]["x86sim"]["runtime"]
+        .as_str()
+        .unwrap()
+        .contains("24B8117"));
+    assert!(v["data"]["x86sim"]["sdk"]
+        .as_str()
+        .unwrap()
+        .contains("CoreSimulator"));
+    assert!(v["data"].get("warning").is_none());
+}
+
+#[test]
+fn doctor_warns_on_another_version() {
+    let (_, v) = nomac(
+        &["doctor"],
+        &[("FAKE_NEW", "1"), ("FAKE_VERSION", "0.12.0")],
+    );
+    assert!(v["data"]["warning"].as_str().unwrap().contains("0.12.0"));
+    let (_, v) = nomac(&["doctor"], &[]);
+    assert!(v["data"]["warning"].as_str().unwrap().contains("unknown"));
+}
+
+#[test]
+fn doctor_prints_the_sdk_fix() {
+    let (_, v) = nomac(
+        &["doctor"],
+        &[
+            ("FAKE_NEW", "1"),
+            ("FAKE_VERSION", "0.11.0"),
+            ("FAKE_CHECK_FAIL", "1"),
+        ],
+    );
+    let checks = v["data"]["checks"].as_array().unwrap();
+    let sdk = checks.iter().find(|c| c["name"] == "sdk").unwrap();
+    assert_eq!(sdk["ok"], false);
+    assert!(sdk["detail"]
+        .as_str()
+        .unwrap()
+        .contains("dev setup sdk --xip"));
+    assert!(v["data"]["next"].as_str().unwrap().starts_with("fix first"));
 }

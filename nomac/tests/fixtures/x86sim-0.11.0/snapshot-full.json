@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "phone": "work",
+  "platform": "ios",
+  "screen": [
+    393.0,
+    852.0
+  ],
+  "front": [
+    "com.apple.mobilecal"
+  ],
+  "overlay": false,
+  "elements": [
+    {
+      "ref": "e1",
+      "role": "text",
+      "label": "9:41",
+      "frame": [
+        54.0,
+        19.0,
+        35.0,
+        20.3
+      ],
+      "app": "com.apple.springboard",
+      "pid": 72,
+      "layer": "status",
+      "window": "SBMainSwitcherWindow",
+      "oid": "3028d3680"
+    },
+    {
+      "ref": "e2",
+      "role": "element",
+      "label": "100% battery power",
+      "hint": "Swipe down with three fingers to reveal notifications., Swipe up with three fingers to reveal the control center, Double-tap to scroll to top",
+      "frame": [
+        332.7,
+        23.0,
+        27.7,
+        13.0
+      ],
+      "app": "com.apple.springboard",
+      "pid": 72,
+      "layer": "status",
+      "window": "SBMainSwitcherWindow",
+      "oid": "3028df480"
+    },
+    {
+      "ref": "e3",
+      "role": "text",
+      "label": "What’s New in Calendar",
+      "frame": [
+        38.0,
+        130.3,
+        317.0,
+        26.3
+      ],
+      "app": "com.apple.mobilecal",
+      "pid": 2327,
+      "layer": "app",
+      "window": "MobileCalWindow",
+      "oid": "300022400"
+    },
+    {
+      "ref": "e4",
+      "role": "text",
+      "label": "You can do more using Apple Intelligence.",
+      "frame": [
+        38.0,
+        157.7,
+        317.0,
+        55.0
+      ],
+      "app": "com.apple.mobilecal",
+      "pid": 2327,
+      "layer": "app",
+      "window": "MobileCalWindow",
+      "oid": "301f1f680"
+    },
+    {
+      "ref": "e5",
+      "role": "text",
+      "label": "Describe Your Event",
+      "frame": [
+        96.0,
+        238.7,
+        255.0,
+        20.3
+      ],
+      "app": "com.apple.mobilecal",
+      "pid": 2327,
+      "layer": "app",
+      "window": "MobileCalWindow",
+      "oid": "300037200"
+    },
+    {
+      "ref": "e6",
+      "role": "text",
+      "label": "Calendar can fill in details like date, time, location, and people for you.",
+      "frame": [
+        96.0,
+        260.7,
+        255.0,
+        64.3
+      ],
+      "app": "com.apple.mobilecal",
+      "pid": 2327,
+      "layer": "app",
+      "window": "MobileCalWindow",
+      "oid": "300037000"
+    },
+    {
+      "ref": "e7",
+      "role": "button",
+      "label": "Continue",
+      "frame": [
+        38.0,
+        762.0,
+        317.0,
+        52.0
+      ],
+      "app": "com.apple.mobilecal",
+      "pid": 2327,
+      "layer": "app",
+      "window": "MobileCalWindow",
+      "oid": "303b03800"
+    }
+  ],
+  "ms": 2615,
+  "rev": "662f0b2fa0351a1d"
+}
