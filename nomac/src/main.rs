@@ -1,3 +1,4 @@
+use nomac::args::{take_flag, take_val};
 use nomac::fail::*;
 use nomac::look::*;
 use nomac::runner::*;
@@ -16,16 +17,20 @@ usage: nomac [--text] <command> [args]
   settle [--max-load N] [--timeout S]   wait until the machine is quiet
   run TARGET [--bundle ID] [--start] [--timeout S] install (if a .app path), launch, bring to front, wait until ready
   look [--all] [--hints] [--limit N]   compact screen: app elements only, rev (change signature), changed
-  do VERB ARGS...             tap, type, fill, press, swipe, scroll, key, open, app, home ...  [--verify] [--unsafe]
+  do VERB ARGS... [--verify] [--unsafe] [--timeout S]
+                              verbs: tap, long-press, type, fill, drag, scroll, scroll-to, swipe,
+                              set-value, key, press, open, app, home, lock, openurl, terminate
   expect TARGET [--timeout S] [--contains T] ...   assert on screen (exit 1 when false)
-  shot [OUT.png] [--raw] [--allow-private]   clean screenshot; blocked if a denied name shows
-  build DIR [--entitlements F] patch (UIScene, ML Kit), build for the simulator, check SDK 27
+  shot [OUT.png] [--raw] [--allow-private]   clean screenshot; blocked if a denied name is in the
+                              accessibility text (not pixels), checked before and after the picture
+  build DIR [--entitlements F] [--timeout S]  patch, build for the simulator, check SDK 27
+  build --patches             list the patches, their status and why
   test FLOW [--junit OUT.xml] run a flow file (one nomac command per line), stop at the first failure
   mcp                         MCP server on stdio (tools: status, run, look, do, expect, shot, settle, sdk, device)
   device ACTION ARGS...       open URL, location LAT,LON, privacy grant|revoke|reset SERVICE [BUNDLEID],
                               appearance light|dark, locale LANG [REGION], keychain-reset
   sdk PATH                    SDK and minimum OS recorded in a built binary or .app
-  x86sim ARGS...              pass through to x86sim
+  x86sim ARGS...              pass through to x86sim (refuses screenshot and recordVideo: use shot)
 
 Output: one JSON object {ok,data|error,ms}. Exit: 0 ok, 1 assertion, 2 usage, 3 device busy, 4 timeout, 5 setup.
 Env: NOMAC_USER (default iossim, '-' for none), NOMAC_X86SIM_DIR, NOMAC_PHONE (default work), NOMAC_DENY (comma list).
@@ -36,26 +41,6 @@ fn now_ms() -> u128 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0)
-}
-
-fn take_flag(args: &mut Vec<String>, name: &str) -> bool {
-    if let Some(i) = args.iter().position(|a| a == name) {
-        args.remove(i);
-        true
-    } else {
-        false
-    }
-}
-
-fn take_val(args: &mut Vec<String>, name: &str) -> Option<String> {
-    let i = args.iter().position(|a| a == name)?;
-    if i + 1 < args.len() {
-        let v = args.remove(i + 1);
-        args.remove(i);
-        Some(v)
-    } else {
-        None
-    }
 }
 
 fn num(args: &mut Vec<String>, name: &str, default: u64) -> Result<u64, Fail> {
@@ -747,21 +732,29 @@ fn emit(res: Result<(Value, Option<String>), Fail>, text: bool, t0: Instant) -> 
         Ok(_) => trace(&argv, true, "ok", ms),
         Err(e) => trace(&argv, false, e.code, ms),
     }
+    // Write errors (a closed pipe, for example `nomac help | head -1`) are ignored: no panic.
+    use std::io::Write;
+    let mut out = std::io::stdout().lock();
     match res {
         Ok((d, t)) => {
-            if text {
+            let _ = if text {
                 match t {
-                    Some(t) => print!("{}", t),
-                    None => println!("{}", serde_json::to_string_pretty(&d).unwrap_or_default()),
+                    Some(t) => write!(out, "{}", t),
+                    None => writeln!(
+                        out,
+                        "{}",
+                        serde_json::to_string_pretty(&d).unwrap_or_default()
+                    ),
                 }
             } else {
-                println!("{}", json!({"ok": true, "data": d, "ms": ms}));
-            }
+                writeln!(out, "{}", json!({"ok": true, "data": d, "ms": ms}))
+            };
             0
         }
         Err(e) => {
             if text {
-                eprintln!(
+                let _ = writeln!(
+                    std::io::stderr(),
                     "error [{}]: {}{}",
                     e.code,
                     e.msg,
@@ -771,7 +764,11 @@ fn emit(res: Result<(Value, Option<String>), Fail>, text: bool, t0: Instant) -> 
                         .unwrap_or_default()
                 );
             } else {
-                println!("{}", json!({"ok": false, "error": e.to_json(), "ms": ms}));
+                let _ = writeln!(
+                    out,
+                    "{}",
+                    json!({"ok": false, "error": e.to_json(), "ms": ms})
+                );
             }
             e.exit
         }

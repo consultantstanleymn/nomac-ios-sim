@@ -1,5 +1,6 @@
 //! `nomac build DIR`: patch a throwaway app copy, build it for the simulator, verify the SDK.
 //! Known toolchain failures are matched to their fix from the failure table.
+use crate::args::take_val;
 use crate::fail::*;
 use crate::look::parse_build_version;
 use crate::runner::Runner;
@@ -38,7 +39,7 @@ pub fn match_known(log: &str) -> Vec<String> {
     out
 }
 
-fn py_scene(ios: &str) -> String {
+fn py_scene() -> String {
     let tpl = SCENE_TEMPLATE.replace("'''", "");
     let plist = SCENE_PLIST;
     format!(
@@ -71,9 +72,9 @@ if not done_pl:
     open(plist, "w").write(p2)
 print("patched")
 "##,
-        tpl = tpl, plist = plist
+        tpl = tpl,
+        plist = plist
     )
-    .replace("{ios}", ios)
 }
 
 fn step(name: &str, status: &str, detail: &str) -> Value {
@@ -162,7 +163,7 @@ const SCENE_CHECK: &str = r#"d="$1/ios"; [ -d "$d" ] || { echo noios; exit 0; };
 
 fn uiscene(r: &Runner, dir: &str) -> Result<Value, Fail> {
     let ios = format!("{}/ios", dir);
-    let o = r.shell("python3 -c \"$1\" \"$2\"", &[&py_scene(&ios), &ios], 60)?;
+    let o = r.shell("python3 -c \"$1\" \"$2\"", &[&py_scene(), &ios], 60)?;
     match o.code {
         0 => Ok(step("uiscene", "ok", o.stdout.trim())),
         _ => Err(Fail::new(
@@ -362,17 +363,6 @@ O=$(ls "$HOME"/.local/share/x86sim-dev/toolchains/*/usr/bin/llvm-objdump 2>/dev/
     Ok(d)
 }
 
-fn take_val(args: &mut Vec<String>, name: &str) -> Option<String> {
-    let i = args.iter().position(|a| a == name)?;
-    if i + 1 < args.len() {
-        let v = args.remove(i + 1);
-        args.remove(i);
-        Some(v)
-    } else {
-        None
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -403,7 +393,7 @@ mod tests {
 
     #[test]
     fn scene_script_embeds_template() {
-        let s = py_scene("/x/ios");
+        let s = py_scene();
         assert!(s.contains("class SceneDelegate"));
         assert!(s.contains("UIApplicationSceneManifest"));
     }

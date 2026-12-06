@@ -74,14 +74,15 @@ Every command prints one JSON object: `{"ok":true,"data":{...},"ms":330}`. Add `
 | `settle` | Wait until the machine is quiet. |
 | `run TARGET` | Install (a `.app` path), launch, bring to front, wait until ready. |
 | `look` | Compact screen: elements, `rev`, `changed`. |
-| `do VERB ARGS` | Tap, long-press, type, fill, drag, scroll, swipe, key, press, open, app, home. |
+| `do VERB ARGS` | Verbs: tap, long-press, type, fill, drag, scroll, scroll-to, swipe, set-value, key, press, open, app, home, lock, openurl, terminate. Flags: `--verify`, `--unsafe`, `--timeout S`. |
 | `expect TARGET` | Assert on screen. Exit 1 when false. |
-| `shot [OUT.png]` | Screenshot. Blocked when a name on your deny list shows. |
-| `build DIR` | Patch a throwaway copy, build for the simulator, check the SDK. |
+| `shot [OUT.png]` | Screenshot. Blocked when a name on your deny list is in the accessibility text (not the pixels). |
+| `build DIR` | Patch a throwaway copy, build for the simulator, check the SDK. Flags: `--entitlements F`, `--timeout S`. `build --patches` lists the patches. |
+| `device ACTION` | Deep link, location, permissions, appearance, locale, keychain reset. |
 | `test FLOW` | Run a flow file. Optional `--junit OUT.xml`. |
 | `mcp` | MCP server on stdio. |
 | `sdk PATH` | Show the SDK recorded in a built app. |
-| `x86sim ARGS` | Pass through to x86Sim. |
+| `x86sim ARGS` | Pass through to x86Sim. Refuses `screenshot` and `recordVideo` (use `shot`). |
 
 Exit codes: 0 ok, 1 assertion or action failed, 2 usage, 3 device busy, 4 timeout, 5 setup problem.
 

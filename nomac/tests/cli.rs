@@ -635,3 +635,37 @@ fn build_patches_lists_the_registry() {
     assert!(p.iter().any(|x| x["status"] == "obsolete"));
     assert_eq!(v["data"]["tested_on"], "0.11.0");
 }
+
+#[test]
+fn a_closed_pipe_does_not_panic() {
+    use std::process::Stdio;
+    let mut c = Command::new(env!("CARGO_BIN_EXE_nomac"))
+        .arg("help")
+        .env("NOMAC_USER", "-")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(c.stdout.take());
+    let o = c.wait_with_output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!err.contains("panicked"), "{}", err);
+    assert_eq!(o.status.code(), Some(0));
+}
+
+#[test]
+fn help_lists_every_do_verb() {
+    let (_, v) = nomac(&["help"], &[]);
+    let h = v["data"]["help"].as_str().unwrap();
+    for w in [
+        "set-value",
+        "scroll-to",
+        "lock",
+        "openurl",
+        "terminate",
+        "--timeout",
+        "--patches",
+    ] {
+        assert!(h.contains(w), "{}", w);
+    }
+}

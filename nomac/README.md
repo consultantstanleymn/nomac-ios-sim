@@ -12,6 +12,9 @@ and every command returns one JSON object with a fixed exit code.
     nomac shot out.png               # clean status bar, blocked if a denied name is on screen
     nomac sdk App.app                # prove which SDK a binary was built with
 
+`do` verbs: tap, long-press, type, fill, drag, scroll, scroll-to, swipe, set-value, key, press, open, app, home, lock, openurl, terminate. `do` flags: `--verify`, `--unsafe`, `--timeout S`.
+`build DIR` flags: `--entitlements F`, `--timeout S`. `nomac build --patches` lists the patches and their status.
+
 ## Output and exit codes
 
     {"ok":true,"data":{...},"ms":330}

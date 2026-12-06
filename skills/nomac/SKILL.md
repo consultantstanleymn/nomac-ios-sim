@@ -22,7 +22,7 @@ Exit codes: 0 ok, 1 assertion or action failed, 2 usage, 3 device busy, 4 timeou
 4. `nomac expect "text" --timeout 20` after each step that matters.
 5. `nomac shot out.png` to keep evidence.
 
-Other `do` verbs: long-press, type, drag, scroll, swipe, key, press, open, app, home.
+All `do` verbs: tap, long-press, type, fill, drag, scroll, scroll-to, swipe, set-value, key, press, open, app, home, lock, openurl, terminate. Flags: `--verify`, `--unsafe`, `--timeout S`.
 
 ## Build
 
