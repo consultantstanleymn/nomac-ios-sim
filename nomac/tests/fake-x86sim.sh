@@ -13,6 +13,8 @@ case "$1" in
   tap) if [ -n "$FAKE_STATE" ] && [ ! -f "$FAKE_STATE.tried" ]; then touch "$FAKE_STATE.tried"; [ "$FAKE_MODE" = landed ] && touch "$FAKE_STATE.changed"; exit 124; fi; echo "did $*" ;;
   type|fill|press|home) echo "did $*" ;;
   status_bar) echo ok ;;
+  install) [ -n "$FAKE_INSTALL_LOG" ] && echo "$2" > "$FAKE_INSTALL_LOG"; echo "installed $2" ;;
+  terminate|launch|app) echo "did $*" ;;
   listapps) if [ -n "$FAKE_NEW" ]; then case "$*" in *--json*) cat "$fx/listapps.json"; exit 0 ;; esac; fi; echo "com.example.app  User  Example" ;;
   device) echo "work booted" ;;
   sim) echo "sim $2 ok"; if [ -n "$FAKE_OFF" ]; then touch "$FAKE_OFF.on"; fi ;;

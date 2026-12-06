@@ -564,6 +564,9 @@ fn cmd_run(r: &Runner, args: &mut Vec<String>) -> R {
         cmd_up(r, &mut vec![])?;
     }
     let t0 = Instant::now();
+    if target.starts_with('-') {
+        return Err(Fail::usage(format!("unknown option '{}'", target)));
+    }
     let is_path = target.ends_with(".app") || std::path::Path::new(&target).exists();
     let mut installed = false;
     #[allow(clippy::needless_late_init)]
@@ -571,30 +574,12 @@ fn cmd_run(r: &Runner, args: &mut Vec<String>) -> R {
     if is_path {
         let before = user_apps(r)?;
         let mut path = target.clone();
-        if r.user.is_some() && !path.starts_with(&r.home) {
-            let name = std::path::Path::new(&path)
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("app.app")
-                .to_string();
-            let inbox = format!("{}/nomac-inbox", r.home);
-            let dest = format!("{}/{}", inbox, name);
-            let u = r.user.clone().unwrap_or_default();
-            let sh = format!(
-                "rm -rf '{d}' && mkdir -p '{i}' && cp -a \"$1\" '{d}' && chown -R {u} '{i}'",
-                d = dest,
-                i = inbox,
-                u = u
-            );
-            let st = std::process::Command::new("sudo")
-                .args(["-n", "bash", "-c", &sh, "_", &path])
-                .status()
-                .map_err(|e| Fail::setup(e.to_string()))?;
-            if !st.success() {
-                return Err(Fail::setup("could not copy the app to the sandbox inbox")
-                    .hint("needs passwordless sudo"));
-            }
-            path = dest;
+        // NOMAC_TEST_INBOX: test hook, copy through the inbox even without a sandbox user.
+        let hook = std::env::var_os("NOMAC_TEST_INBOX").is_some();
+        if (r.user.is_some() || hook) && !std::path::Path::new(&path).starts_with(&r.home) {
+            path = r.copy_to_inbox(&path)?;
+        } else if r.user.is_none() {
+            check_app_dir(&path)?;
         }
         let o = r.x86sim(&["install", &path], secs)?;
         if o.code != 0 {

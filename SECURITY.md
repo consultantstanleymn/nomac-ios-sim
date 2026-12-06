@@ -8,7 +8,10 @@ Please tell us what you did, what you expected and what happened. We answer when
 
 ## Scope
 
-nomac is a wrapper. It runs `x86sim` and, by default, `sudo -n -u iossim`. Keep these points in mind:
+nomac is a wrapper. It runs `x86sim` and, by default, `sudo -n -u iossim`. nomac never runs a command as root. Keep these points in mind:
+
+- The only sudo rule nomac needs is one that is limited to the sandbox user, for example `YOUR_LOGIN ALL=(iossim) NOPASSWD: ALL` in `/etc/sudoers.d/nomac`. Do not give nomac a rule for root.
+- `nomac run PATH.app` copies the app into the sandbox inbox. Your login reads the source and the sandbox user writes the copy. nomac refuses a path that is not a readable `.app` folder or that has characters other than letters, digits and `._-` in its name.
 
 - x86Sim is young and unaudited by us. We suggest you run it as a separate sandbox user with a locked password. See `scripts/00-create-sandbox-user.sh`.
 - `nomac build` patches files. Run it only on a throwaway copy of your app.

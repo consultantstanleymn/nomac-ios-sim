@@ -3,7 +3,8 @@ use crate::fail::*;
 use crate::ver::{has_compact, parse_version};
 use serde_json::Value;
 use std::cell::RefCell;
-use std::process::Command;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 pub struct Out {
     pub code: i32,
@@ -22,10 +23,53 @@ pub struct Runner {
     ver: RefCell<Option<Option<String>>>,
 }
 
-fn safe(v: &str) -> bool {
+/// True when `v` has only letters, digits and `/._-`. Such a value is safe in a shell word.
+pub fn safe(v: &str) -> bool {
     !v.is_empty()
         && v.chars()
             .all(|c| c.is_ascii_alphanumeric() || "/._-".contains(c))
+}
+
+/// Unpack a tar stream from stdin into the inbox. Fixed text: the inbox and the app name come
+/// in as $1 and $2, never inside the script. Runs as the sandbox user, not as root.
+const INBOX_SCRIPT: &str = r#"set -e
+inbox="$1"; name="$2"
+case "$name" in ""|.*|-*|*/*) echo "bad app name: $name" >&2; exit 2 ;; esac
+mkdir -p -- "$inbox"
+rm -rf -- "${inbox:?}/$name"
+tar -x -f - -C "$inbox" --no-same-owner
+[ -d "$inbox/$name" ]"#;
+
+/// Check that `src` is an `.app` directory that the user who runs nomac can read.
+/// Returns its canonical path and its file name.
+pub fn check_app_dir(src: &str) -> Result<(PathBuf, String), Fail> {
+    if src.starts_with('-') {
+        return Err(Fail::usage(format!(
+            "an app path cannot start with '-': {}",
+            src
+        )));
+    }
+    let p = std::fs::canonicalize(src)
+        .map_err(|e| Fail::usage(format!("cannot read {}: {}", src, e)))?;
+    if !p.is_dir() {
+        return Err(Fail::usage(format!(
+            "{} is not a directory: an app is a folder whose name ends in .app",
+            src
+        )));
+    }
+    let name = p
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_string();
+    if !name.ends_with(".app") || name.starts_with('.') || name.starts_with('-') || !safe(&name) {
+        return Err(Fail::usage(format!(
+            "unsafe or wrong app name '{}': use letters, digits and ._- and end the name in .app",
+            name
+        )));
+    }
+    std::fs::read_dir(&p).map_err(|e| Fail::usage(format!("cannot read {}: {}", src, e)))?;
+    Ok((p, name))
 }
 
 impl Runner {
@@ -151,6 +195,42 @@ impl Runner {
             h = self.home, d = self.dir, p = self.phone
         );
         self.finish(self.wrap(secs, &script, &[action]))
+    }
+
+    /// Copy an `.app` folder into `HOME/nomac-inbox` of the sandbox user and return the new path.
+    /// The user who runs nomac reads the source with `tar -c`. The sandbox user writes the copy
+    /// with `tar -x` (`sudo -n -u USER`). No step runs as root, and no path is put into a shell string.
+    pub fn copy_to_inbox(&self, src: &str) -> Result<String, Fail> {
+        let (p, name) = check_app_dir(src)?;
+        let parent = p.parent().unwrap_or(Path::new("/"));
+        let inbox = format!("{}/nomac-inbox", self.home);
+        let mut tar = Command::new("tar")
+            .arg("-c")
+            .arg("-f")
+            .arg("-")
+            .arg("-C")
+            .arg(parent)
+            .arg("--")
+            .arg(&name)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| Fail::setup(format!("cannot start tar: {}", e)))?;
+        let mut c = self.wrap(600, INBOX_SCRIPT, &[&inbox, &name]);
+        if let Some(out) = tar.stdout.take() {
+            c.stdin(Stdio::from(out));
+        }
+        let res = self.finish(c);
+        let tar_ok = tar.wait().map(|s| s.success()).unwrap_or(false);
+        let o = res?;
+        if o.code != 0 || !tar_ok {
+            return Err(Fail::setup(format!(
+                "could not copy the app to the sandbox inbox: {}",
+                o.stderr.trim()
+            ))
+            .hint("the sandbox user must be able to run `sudo -n -u USER` without a password"));
+        }
+        Ok(format!("{}/{}", inbox, name))
     }
 
     /// Read a file the sandbox user wrote, then delete it.

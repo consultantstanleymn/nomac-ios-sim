@@ -313,3 +313,68 @@ fn doctor_prints_the_sdk_fix() {
         .contains("dev setup sdk --xip"));
     assert!(v["data"]["next"].as_str().unwrap().starts_with("fix first"));
 }
+
+fn scratch(name: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("nomac-t-{}-{}", name, std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+#[test]
+fn run_copies_the_app_into_the_inbox_without_a_shell_string() {
+    let d = scratch("inbox");
+    let home = d.join("sandbox");
+    std::fs::create_dir_all(&home).unwrap();
+    let src = d.join("src");
+    let app = src.join("My.app");
+    std::fs::create_dir_all(&app).unwrap();
+    std::fs::write(app.join("Info.plist"), "plist").unwrap();
+    let log = d.join("install.log");
+    let (code, v) = nomac(
+        &["run", app.to_str().unwrap(), "--bundle", "com.example.app"],
+        &[
+            ("NOMAC_TEST_INBOX", "1"),
+            ("NOMAC_HOME", home.to_str().unwrap()),
+            ("FAKE_INSTALL_LOG", log.to_str().unwrap()),
+        ],
+    );
+    assert_eq!(code, 0, "{}", v);
+    assert_eq!(v["data"]["installed"], true);
+    let dest = home.join("nomac-inbox/My.app");
+    assert_eq!(
+        std::fs::read_to_string(dest.join("Info.plist")).unwrap(),
+        "plist"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&log).unwrap().trim(),
+        dest.to_str().unwrap()
+    );
+}
+
+#[test]
+fn run_refuses_unsafe_or_wrong_app_paths() {
+    let d = scratch("badapp");
+    let home = d.join("sandbox");
+    std::fs::create_dir_all(&home).unwrap();
+    let evil = d.join("x';touch pwned;'.app");
+    std::fs::create_dir_all(&evil).unwrap();
+    let file = d.join("file.app");
+    std::fs::write(&file, "not a folder").unwrap();
+    let envs = [
+        ("NOMAC_TEST_INBOX", "1"),
+        ("NOMAC_HOME", home.to_str().unwrap()),
+    ];
+    for p in [
+        evil.to_str().unwrap(),
+        file.to_str().unwrap(),
+        "/nonexistent/None.app",
+        "--help",
+    ] {
+        let (code, v) = nomac(&["run", p, "--bundle", "com.example.app"], &envs);
+        assert_eq!(code, 2, "{} -> {}", p, v);
+        assert_eq!(v["error"]["code"], "usage");
+    }
+    assert!(!home.join("nomac-inbox").exists());
+    assert!(!std::path::Path::new("pwned").exists());
+}
