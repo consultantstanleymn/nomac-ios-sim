@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.2 (quiet release, 2026-12)
+
+- Works with x86Sim 0.11.0. nomac also works with 0.8.x.
+- nomac reads the version from the install `VERSION` file, because 0.11.0 has no `version` command.
+- `look` asks x86Sim for a compact snapshot and reads the shared fields from the top of the answer. Output stays the same for both versions.
+- `doctor` checks the x86Sim version, the runtime build and the SDK. It names the SDK setup step when `check` fails.
+- JSON `listapps` output is supported.
+- Docs rewritten: README, agent guide, skill, llms.txt, legal note, licences, troubleshooting.
+
+## 0.1 (2026-12-03)
+
+- First version: `up`, `down`, `status`, `doctor`, `settle`, `run`, `look`, `do`, `expect`, `shot`, `build`, `test`, `mcp`, `sdk`.
+- Flow runner with JUnit output. MCP server with 8 tools.
+- Container file for CI. It holds no Apple files.
