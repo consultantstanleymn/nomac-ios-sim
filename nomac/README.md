@@ -77,6 +77,16 @@ The deny check reads the accessibility text of the screen (labels, values, ids),
 
 Run it again with `nomac test examples/sdk27-sample.flow --junit out.xml`. The load was low (1 to 2). Under load 15 or more, calls are much slower; use `nomac settle`.
 
+## Metro
+
+    nomac metro /home/iossim/work/expo-sample   # Metro on 127.0.0.1:8081 only
+    nomac metro --stop                          # stop it (by its PID, never by name)
+
+`x86sim dev metro` listens on all interfaces (`*:8081`) and has no host option. `nomac metro` runs the same command
+(`npx react-native start --port 8081`) with `--host 127.0.0.1`, as the sandbox user, with `CI` unset.
+The log is `~/.cache/nomac/metro.log` of the sandbox user. The `nomac x86sim` passthrough refuses `dev metro` (except `--stop`).
+`x86sim dev run` also starts a Metro on all interfaces for Debug builds. Start `nomac metro` first, or stop that Metro when you are done.
+
 ## Flow files and MCP
 
     nomac test login.flow --junit out.xml   # one nomac command per line, stops at the first failure

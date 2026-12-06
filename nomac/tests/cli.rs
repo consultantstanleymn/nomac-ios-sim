@@ -669,3 +669,12 @@ fn help_lists_every_do_verb() {
         assert!(h.contains(w), "{}", w);
     }
 }
+
+#[test]
+fn metro_needs_a_folder_and_the_passthrough_refuses_an_open_metro() {
+    let (code, v) = nomac(&["metro"], &[]);
+    assert_eq!(code, 2, "{}", v);
+    let (code, v) = nomac(&["x86sim", "dev", "metro", "/x"], &[]);
+    assert_eq!(code, 2, "{}", v);
+    assert!(v["error"]["hint"].as_str().unwrap().contains("nomac metro"));
+}

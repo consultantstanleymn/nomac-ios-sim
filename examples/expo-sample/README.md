@@ -13,7 +13,7 @@ Then these changes:
 Build, start Metro and run (as the user that owns the x86Sim install):
 
     nomac build /path/to/a/copy/of/expo-sample
-    nomac x86sim dev metro /path/to/a/copy/of/expo-sample
+    nomac metro /path/to/a/copy/of/expo-sample      # binds to 127.0.0.1:8081; stop: nomac metro --stop
     nomac run /path/to/a/copy/of/expo-sample/build/ExpoSample.app
 
 Bundle id: `com.example.exposample`. Do not set `CI=1` for Metro: it turns off Fast Refresh.

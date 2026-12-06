@@ -29,6 +29,8 @@ usage: nomac [--text] <command> [args]
   mcp                         MCP server on stdio (tools: status, run, look, do, expect, shot, settle, sdk, device)
   device ACTION ARGS...       open URL, location LAT,LON, privacy grant|revoke|reset SERVICE [BUNDLEID],
                               appearance light|dark, locale LANG [REGION], keychain-reset
+  metro DIR [--timeout S] | metro --stop   start or stop Metro for an Expo / React Native app,
+                              bound to 127.0.0.1:8081 only
   sdk PATH                    SDK and minimum OS recorded in a built binary or .app
   x86sim ARGS...              pass through to x86sim (refuses screenshot and recordVideo: use shot)
 
@@ -814,6 +816,7 @@ fn run() -> Result<(Value, Option<String>), Fail> {
         "run" => cmd_run(&r, &mut args).map(|d| (d, None)),
         "sdk" => cmd_sdk(&r, &mut args).map(|d| (d, None)),
         "device" => nomac::device::cmd_device(&r, &mut args).map(|d| (d, None)),
+        "metro" => nomac::metro::cmd_metro(&r, &mut args).map(|d| (d, None)),
         "x86sim" => {
             if args
                 .first()
@@ -824,6 +827,16 @@ fn run() -> Result<(Value, Option<String>), Fail> {
                     "the x86sim passthrough does not take screenshots: it would skip the NOMAC_DENY check",
                 )
                 .hint("use `nomac shot OUT.png`"));
+            }
+            if args.len() >= 2
+                && args[0] == "dev"
+                && args[1] == "metro"
+                && !args.iter().any(|a| a == "--stop")
+            {
+                return Err(
+                    Fail::usage("x86sim dev metro listens on all interfaces (*:8081)")
+                        .hint("use `nomac metro DIR`: it binds Metro to 127.0.0.1"),
+                );
             }
             let refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
             let o = r.x86sim(&refs, 300)?;

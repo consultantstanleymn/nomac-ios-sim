@@ -80,7 +80,7 @@ Observed on 0.11.0 today, unless a line says otherwise.
 | Deep links | iOS asks `Open in "App"?` for a custom scheme. The low-level `openurl` shows no change in the app | `nomac device open URL` taps Open for you |
 | Expo dev client | The launcher shows `Searching for development servers...` and does not connect by itself | open `exp+SLUG://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081` (`flows/f5-expo-dev-client.flow`) |
 | `nomac look` | shows app elements only. A system alert on top (for example the deep-link prompt) is not in its output | `nomac x86sim snapshot` shows the system part |
-| Metro | `x86sim dev metro` listens on all interfaces (`*:8081`) | stop it when you are done (`x86sim dev metro DIR --stop`); check your firewall |
+| Metro | `x86sim dev metro` and the Metro that `x86sim dev run` starts listen on all interfaces (`*:8081`) | use `nomac metro DIR`: it binds Metro to 127.0.0.1:8081. Stop it with `nomac metro --stop` |
 | Relaunch after a language change | slow (median 54 s), and 3 of 10 F8 runs failed: no app elements within 300 s | relaunch with a larger `--timeout`; draft report to x86Sim not filed |
 | Builds on a busy host | Expo's module scan stops after 5000 ms (2 of the first 4 Expo builds) | `nomac build` raises the limit to 120 s |
 | react-native-skia, Reanimated delayed `entering` | NOT TESTED today | none |

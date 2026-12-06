@@ -21,7 +21,7 @@ each line. `#` starts a comment. `nomac test FILE` stops at the first failed ste
 1. Copy the sample to a folder that the sandbox user can read, then build it:
    `nomac build /home/iossim/work/swiftui-sample --entitlements /home/iossim/work/swiftui-sample/Sample.entitlements`.
 2. Start the phone (`nomac up`) and install the app once (`nomac run PATH/TO/App.app --bundle ID`).
-3. For the Expo flows: `nomac x86sim dev metro DIR`. Do not set `CI=1`: it turns off Fast Refresh.
+3. For the Expo flows: `nomac metro DIR`. It binds Metro to 127.0.0.1:8081 only. Stop it with `nomac metro --stop`. Do not set `CI=1`: it turns off Fast Refresh.
 
 ## Repeat a flow
 

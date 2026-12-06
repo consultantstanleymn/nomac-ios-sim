@@ -4,6 +4,7 @@ pub mod device;
 pub mod extra;
 pub mod fail;
 pub mod look;
+pub mod metro;
 pub mod runner;
 pub mod trace;
 pub mod ver;

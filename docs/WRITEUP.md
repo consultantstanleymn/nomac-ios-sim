@@ -55,7 +55,8 @@ The sandbox user has a locked password and cannot read my home directory. I forc
     rcodesign sign --entitlements-xml-file ent.plist RxApp.app
     x86sim --phone work install RxApp.app
 
-    # 3. Start Metro (never with CI=1) and point the app at the local stack
+    # 3. Start Metro (never with CI=1) and point the app at the local stack.
+    #    x86sim dev metro listens on all interfaces (*:8081). `nomac metro ./app` binds to 127.0.0.1 only.
     x86sim dev metro ./app
 
     # 4. Drive the UI from the shell
@@ -162,6 +163,7 @@ This section is written for coding agents. A plain Markdown copy is at [/ios-on-
     ./AppRun x86sim --phone work ui reduce_transparency on
 
     # 7 JS. Do not set CI=1. Stop Metro with --stop, never pkill -f.
+    # This Metro listens on all interfaces (*:8081). `nomac metro ./app` binds to 127.0.0.1 only.
     ./AppRun x86sim dev metro ./app
 
     # 8 drive and verify
