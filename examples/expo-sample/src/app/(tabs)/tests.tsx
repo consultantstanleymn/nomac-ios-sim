@@ -6,8 +6,9 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 
-// Flow F5 edits this line to check Fast Refresh.
-export const MARKER = 'Reload marker: A';
+// Flow F5 edits this line to check Fast Refresh. Do not export it: a route file that exports a
+// value other than its component can get a full reload instead of Fast Refresh.
+const MARKER = 'Reload marker: A';
 
 const SCREENS = [
   { href: '/form', label: 'Form' },
