@@ -41,7 +41,15 @@ Typical result: 13 elements in 1.5 KB.
 1. Install x86Sim in a sandbox user (see `../docs/WRITEUP.md`). Default user `iossim`, default device `work`.
 2. Allow `sudo -n -u iossim` without a password for your login, or run nomac as that user.
 3. `cargo build --release`, then copy `target/release/nomac` onto your PATH.
-4. `nomac doctor`.
+4. If x86Sim says "Apple's simulator parts" are missing, run `x86sim dev setup sdk --xip PATH_TO_Xcode.xip`. You download the .xip from Apple. `x86sim check` fails without this step.
+5. `nomac doctor`. It prints the x86Sim version, the runtime build and the SDK. It warns when the version is not the tested one.
+
+## x86Sim versions
+
+nomac is tested with x86Sim 0.11.0 (`TESTED_X86SIM`). It also works with 0.8.x.
+x86Sim 0.11.0 has no `version` command. nomac reads the `VERSION` file of the install (`usr/share/x86sim/VERSION`).
+With 0.11.0, nomac asks for `snapshot --json --compact` and reads the common app, window and layer from the top of the answer.
+`nomac look` output stays the same for both versions. Set `NOMAC_X86SIM_DIR` to the extracted AppImage folder.
 
 Environment: `NOMAC_USER` (`-` for none), `NOMAC_X86SIM_DIR`, `NOMAC_PHONE`, `NOMAC_DENY` (comma list of names that must
 not appear in a screenshot; also `~/.config/nomac/deny.txt`).
