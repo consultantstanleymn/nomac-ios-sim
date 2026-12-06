@@ -163,7 +163,7 @@ fn mcp_lists_and_calls_tools() {
         .map(|l| serde_json::from_str(l).unwrap())
         .collect();
     assert_eq!(lines[0]["result"]["serverInfo"]["name"], "nomac");
-    assert_eq!(lines[1]["result"]["tools"].as_array().unwrap().len(), 8);
+    assert_eq!(lines[1]["result"]["tools"].as_array().unwrap().len(), 9);
     let t = lines[2]["result"]["content"][0]["text"].as_str().unwrap();
     assert!(t.contains("com.example.app"));
     assert_eq!(lines[2]["result"]["isError"], false);

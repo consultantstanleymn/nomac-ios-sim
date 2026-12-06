@@ -21,7 +21,9 @@ usage: nomac [--text] <command> [args]
   shot [OUT.png] [--raw] [--allow-private]   clean screenshot; blocked if a denied name shows
   build DIR [--entitlements F] patch (UIScene, ML Kit), build for the simulator, check SDK 27
   test FLOW [--junit OUT.xml] run a flow file (one nomac command per line), stop at the first failure
-  mcp                         MCP server on stdio (tools: status, run, look, do, expect, shot, settle, sdk)
+  mcp                         MCP server on stdio (tools: status, run, look, do, expect, shot, settle, sdk, device)
+  device ACTION ARGS...       open URL, location LAT,LON, privacy grant|revoke|reset SERVICE [BUNDLEID],
+                              appearance light|dark, locale LANG [REGION], keychain-reset
   sdk PATH                    SDK and minimum OS recorded in a built binary or .app
   x86sim ARGS...              pass through to x86sim
 
@@ -761,6 +763,7 @@ fn run() -> Result<(Value, Option<String>), Fail> {
         "shot" => cmd_shot(&r, &mut args).map(|d| (d, None)),
         "run" => cmd_run(&r, &mut args).map(|d| (d, None)),
         "sdk" => cmd_sdk(&r, &mut args).map(|d| (d, None)),
+        "device" => nomac::device::cmd_device(&r, &mut args).map(|d| (d, None)),
         "x86sim" => {
             let refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
             let o = r.x86sim(&refs, 300)?;

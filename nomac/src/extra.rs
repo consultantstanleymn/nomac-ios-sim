@@ -111,7 +111,8 @@ fn tools() -> Value {
         {"name": "nomac_expect", "description": "Assert something is on screen. Fails with an assert error when not.", "inputSchema": s(json!({"target": {"type": "string"}, "timeout": {"type": "integer"}}), vec!["target"])},
         {"name": "nomac_shot", "description": "Save a clean screenshot. Blocked when a denied name is on screen. Returns the file path.", "inputSchema": s(json!({"path": {"type": "string"}}), vec![])},
         {"name": "nomac_settle", "description": "Wait until machine load is low. Use after a timeout.", "inputSchema": s(json!({"timeout": {"type": "integer"}}), vec![])},
-        {"name": "nomac_sdk", "description": "SDK and minimum OS recorded in a built binary or .app.", "inputSchema": s(json!({"path": {"type": "string"}}), vec!["path"])}
+        {"name": "nomac_sdk", "description": "SDK and minimum OS recorded in a built binary or .app.", "inputSchema": s(json!({"path": {"type": "string"}}), vec!["path"])},
+        {"name": "nomac_device", "description": "Device services. Action examples: open sample://detail/7, location 37.33,-122.03, privacy grant location com.example.App, appearance dark, locale fr-CA, keychain-reset.", "inputSchema": s(json!({"action": {"type": "string"}}), vec!["action"])}
     ])
 }
 
@@ -164,6 +165,10 @@ fn argv(name: &str, a: &Value) -> Option<Vec<String>> {
             }
         }
         "nomac_sdk" => v.extend(["sdk".into(), st("path")?]),
+        "nomac_device" => {
+            v.push("device".into());
+            v.extend(split_words(&st("action")?));
+        }
         _ => return None,
     }
     Some(v)
