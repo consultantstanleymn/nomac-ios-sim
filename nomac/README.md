@@ -1,7 +1,7 @@
 # nomac
 
 An agent-friendly CLI for the [x86Sim](https://github.com/x86sim/x86sim) iOS simulator on Linux.
-One small static binary (about 500 KB). It wraps `x86sim`, so you do not need long environment prefixes,
+One small binary (about 600 KB, dynamically linked against glibc; not a static build). It wraps `x86sim`, so you do not need long environment prefixes,
 and every command returns one JSON object with a fixed exit code.
 
     nomac up                         # start the device (refuses when memory is short)
@@ -65,17 +65,11 @@ Environment: `NOMAC_USER` (`-` for none), `NOMAC_X86SIM_DIR`, `NOMAC_PHONE`, `NO
 not appear in a screenshot; also `~/.config/nomac/deny.txt`).
 The deny check reads the accessibility text of the screen (labels, values, ids), not the pixels. It runs before and after the picture. `nomac x86sim screenshot` is refused, so use `nomac shot`.
 
-## Measured (2026-12-03, MacBook Pro 2015, iPhone 15 Pro simulator, iOS 27.2)
+## Measured results
 
-| Item | Result |
-|---|---|
-| Flow `examples/sdk27-sample.flow` (run, expect, tap, expect, screenshot) | 20 of 20 passed |
-| Time per flow | median 13.8 s, range 13.4 to 15.6 s |
-| `look`, `status`, `expect` (idle machine) | about 0.2 to 0.4 s each |
-| Tap | about 1 s |
-| Binary size | about 540 KB |
-
-Run it again with `nomac test examples/sdk27-sample.flow --junit out.xml`. The load was low (1 to 2). Under load 15 or more, calls are much slower; use `nomac settle`.
+The numbers are in [../docs/RESULTS.md](../docs/RESULTS.md): the table "x86Sim 0.8.1 versus 0.11.0" and the live flows (10 runs each).
+The flow files are in [../flows/](../flows/). Run one again with `nomac test flows/f2-form.flow --junit out.xml` from the repository root.
+Under load 15 or more, calls are much slower; use `nomac settle`.
 
 ## Metro
 
@@ -108,6 +102,6 @@ except "Runtimes: none installed". NOT tested: downloading the 8 GB runtime and 
 
 ## Tests
 
-    cargo test        # 13 unit tests + 14 integration tests against a fake x86sim (no device needed)
+    cargo test --locked   # unit tests, and integration tests against a fake x86sim (no device needed)
 
 Licence: MIT. nomac only runs the x86sim binary. It contains no x86Sim code (x86Sim is GPL-3).

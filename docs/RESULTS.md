@@ -1,7 +1,8 @@
 # Measured results
 
-Every number on this page was measured on 2026-12-06 on the host below. Numbers from other days or other hosts
-are not here. Where a value comes from one run only, the table says so.
+Every number on this page was measured on 2026-12-06 on the host below. The one exception is the 0.8.1 column of
+the table "x86Sim 0.8.1 versus 0.11.0", which was measured on 2026-12-02 and 2026-12-03 on the same host.
+Numbers from other hosts are not here. Where a value comes from one run only, the table says so.
 
 ## Host and versions
 
@@ -15,6 +16,21 @@ are not here. Where a value comes from one run only, the table says so.
 | SDK | iPhoneSimulator 27.0 (from Xcode 27 .xip), Swift 6.4.2 |
 | nomac | 0.1.0 crate version, git main after the 2026-12-06 commits (device verb, patch registry) |
 | Expo sample | Expo SDK 58.1.1, React Native 0.88.1, expo-dev-client 58.0.22 |
+
+## x86Sim 0.8.1 versus 0.11.0
+
+Same host, same device (iPhone 15 Pro, iOS 27.2 24B8117). Single runs, except where a cell gives more.
+Source: the W1-A upgrade measurement log of 2026-12-06 (`W1A-RESULT.md`, kept by the maintainer, not in this repository).
+The 0.8.1 values were measured on 2026-12-02 and 2026-12-03. The 0.11.0 values were measured on 2026-12-06.
+The load average was 11 to 15 during the 0.11.0 boots (the host was busy).
+
+| Item | x86Sim 0.8.1 | x86Sim 0.11.0, no AOT image | x86Sim 0.11.0, AOT image |
+|---|---|---|---|
+| Boot to home screen (`wait home`) | 268 s | 127 s | 87 s |
+| Phone memory (phone scope) | 4 to 5 GB | 6.4 GB (peak 6.66 GB) | 3.34 GB (20 s after boot) |
+| Tap plus screenshot (includes the CLI start) | 7 s | median 1.15 s (3 runs: 1.15, 0.86, 1.39 s) | median 0.72 s (3 runs: 0.73, 0.72, 0.72 s) |
+
+The AOT image build took 73 s. Phone memory grows with use: see the next tables (5.9 GB after about 75 minutes, peak 10.4 GB).
 
 ## Builds (`nomac build`)
 

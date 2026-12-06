@@ -100,15 +100,15 @@ nomac runs `x86sim` as a separate program. It sends arguments and reads JSON. It
 
 ## Measured results
 
-Numbers come from one host: a MacBook Pro mid 2015, i7-4770HQ, 15 GiB RAM, CPU drawing. Load was high during some runs. Your results will differ.
+Numbers come from one host: a MacBook Pro mid 2015, i7-4770HQ, 15 GiB RAM, CPU drawing. Load was high during some runs. Most values are single runs. Your results will differ.
 
-| Item | x86Sim 0.8.1 | x86Sim 0.11.0 with AOT image |
+| Item | x86Sim 0.8.1 (2026-12-02/03) | x86Sim 0.11.0 with AOT image (2026-12-06) |
 |---|---|---|
 | Boot to home screen | 268 s | 87 s |
-| Phone memory at boot | 4 to 5 GB | 3.3 GB (5.9 GB after 75 minutes of builds and flows, peak 10.4 GB) |
-| Tap plus screenshot (median) | 7 s | 0.72 s |
+| Phone memory at boot | 4 to 5 GB | 3.34 GB (5.9 GB after 75 minutes of builds and flows, peak 10.4 GB) |
+| Tap plus screenshot | 7 s | median 0.72 s (3 runs) |
 
-The 0.11.0 time to tap and screenshot includes the start of the CLI. Saved states restore a disk state, not RAM, so a restore is not faster than a boot. Full tables and flow results: [docs/RESULTS.md](docs/RESULTS.md).
+The 0.11.0 time to tap and screenshot includes the start of the CLI. Saved states restore a disk state, not RAM, so a restore is not faster than a boot. Source and full tables: [docs/RESULTS.md](docs/RESULTS.md), table "x86Sim 0.8.1 versus 0.11.0", and the flow results.
 
 ## Legal note
 
