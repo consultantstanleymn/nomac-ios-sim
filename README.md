@@ -104,7 +104,7 @@ Numbers come from one host: a MacBook Pro mid 2015, i7-4770HQ, 15 GiB RAM, CPU d
 | Item | x86Sim 0.8.1 | x86Sim 0.11.0 with AOT image |
 |---|---|---|
 | Boot to home screen | 268 s | 87 s |
-| Phone memory | 4 to 5 GB | 3.3 GB |
+| Phone memory at boot | 4 to 5 GB | 3.3 GB (5.9 GB after 75 minutes of builds and flows, peak 10.4 GB) |
 | Tap plus screenshot (median) | 7 s | 0.72 s |
 
 The 0.11.0 time to tap and screenshot includes the start of the CLI. Saved states restore a disk state, not RAM, so a restore is not faster than a boot. Full tables and flow results: [docs/RESULTS.md](docs/RESULTS.md).

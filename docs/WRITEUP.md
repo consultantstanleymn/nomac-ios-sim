@@ -209,7 +209,7 @@ Neither uses a linker override.
 
 | App | What it shows | Binary header |
 |----|----|----|
-| `examples/sdk27-proof` (SwiftUI) | Liquid Glass card and `.glassProminent` button, `UIDevice.systemVersion` = 27.2 | `LC_BUILD_VERSION sdk 27.0 minos 27.0` |
+| `examples/swiftui-sample` (SwiftUI) | Liquid Glass card and `.glassProminent` button, `UIDevice.systemVersion` = 27.2 | `LC_BUILD_VERSION sdk 27.0 minos 27.0` |
 | Expo SDK 57 / RN 0.86 dev client | Launches to the dev launcher, no SIGTRAP | `sdk 27.0` (minos 16.5) |
 
 Check it yourself: `llvm-objdump --macho --private-headers App | grep -A4 LC_BUILD_VERSION`.
