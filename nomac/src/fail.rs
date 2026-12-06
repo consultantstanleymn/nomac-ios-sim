@@ -19,7 +19,12 @@ pub type R = Result<Value, Fail>;
 
 impl Fail {
     pub fn new(code: &'static str, exit: i32, msg: impl Into<String>) -> Self {
-        Fail { code, exit, msg: msg.into(), hint: None }
+        Fail {
+            code,
+            exit,
+            msg: msg.into(),
+            hint: None,
+        }
     }
     pub fn hint(mut self, h: impl Into<String>) -> Self {
         self.hint = Some(h.into());

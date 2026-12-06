@@ -15,20 +15,34 @@ fn self_run(args: &[String]) -> (i32, Value, u128) {
             let v = serde_json::from_slice(&o.stdout).unwrap_or(json!({"ok": false, "error": {"code": "parse", "message": String::from_utf8_lossy(&o.stdout)}}));
             (o.status.code().unwrap_or(-1), v, t.elapsed().as_millis())
         }
-        Err(e) => (5, json!({"ok": false, "error": {"code": "setup", "message": e.to_string()}}), 0),
+        Err(e) => (
+            5,
+            json!({"ok": false, "error": {"code": "setup", "message": e.to_string()}}),
+            0,
+        ),
     }
 }
 
 fn xml(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 /// Flow file: one nomac command per line. `#` starts a comment. Stops at the first failure.
-pub fn cmd_test(args: &mut Vec<String>) -> R {
-    let junit = args.iter().position(|a| a == "--junit").and_then(|i| args.get(i + 1).cloned());
-    let file = args.iter().find(|a| !a.starts_with("--") && Some(*a) != junit.as_ref()).cloned()
+pub fn cmd_test(args: &mut [String]) -> R {
+    let junit = args
+        .iter()
+        .position(|a| a == "--junit")
+        .and_then(|i| args.get(i + 1).cloned());
+    let file = args
+        .iter()
+        .find(|a| !a.starts_with("--") && Some(*a) != junit.as_ref())
+        .cloned()
         .ok_or_else(|| Fail::usage("test needs a flow file, for example: nomac test login.flow"))?;
-    let text = std::fs::read_to_string(&file).map_err(|e| Fail::usage(format!("cannot read {}: {}", file, e)))?;
+    let text = std::fs::read_to_string(&file)
+        .map_err(|e| Fail::usage(format!("cannot read {}: {}", file, e)))?;
     let mut steps = vec![];
     let mut failed: Option<usize> = None;
     for (n, line) in text.lines().enumerate() {
@@ -53,9 +67,16 @@ pub fn cmd_test(args: &mut Vec<String>) -> R {
         let fails = if failed.is_some() { 1 } else { 0 };
         let mut x = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"{}\" tests=\"{}\" failures=\"{}\">\n", xml(&file), steps.len(), fails);
         for s in &steps {
-            x.push_str(&format!("  <testcase name=\"{}\" time=\"{:.3}\">", xml(s["step"].as_str().unwrap_or("")), s["ms"].as_f64().unwrap_or(0.0) / 1000.0));
+            x.push_str(&format!(
+                "  <testcase name=\"{}\" time=\"{:.3}\">",
+                xml(s["step"].as_str().unwrap_or("")),
+                s["ms"].as_f64().unwrap_or(0.0) / 1000.0
+            ));
             match s["status"].as_str() {
-                Some("fail") => x.push_str(&format!("<failure message=\"{}\"/>", xml(s["error"]["message"].as_str().unwrap_or("failed")))),
+                Some("fail") => x.push_str(&format!(
+                    "<failure message=\"{}\"/>",
+                    xml(s["error"]["message"].as_str().unwrap_or("failed"))
+                )),
                 Some("skipped") => x.push_str("<skipped/>"),
                 _ => {}
             }
@@ -69,7 +90,11 @@ pub fn cmd_test(args: &mut Vec<String>) -> R {
     match failed {
         None => Ok(d),
         Some(i) => {
-            let mut f = Fail::assert(format!("step {} failed: {}", i + 1, d["steps"][i]["step"].as_str().unwrap_or("")));
+            let mut f = Fail::assert(format!(
+                "step {} failed: {}",
+                i + 1,
+                d["steps"][i]["step"].as_str().unwrap_or("")
+            ));
             f.hint = Some(d.to_string());
             Err(f)
         }
@@ -98,29 +123,45 @@ fn argv(name: &str, a: &Value) -> Option<Vec<String>> {
         "nomac_status" => v.push("status".into()),
         "nomac_run" => {
             v.extend(["run".into(), st("target")?]);
-            if let Some(b) = st("bundle") { v.extend(["--bundle".into(), b]); }
-            if let Some(t) = nu("timeout") { v.extend(["--timeout".into(), t]); }
+            if let Some(b) = st("bundle") {
+                v.extend(["--bundle".into(), b]);
+            }
+            if let Some(t) = nu("timeout") {
+                v.extend(["--timeout".into(), t]);
+            }
         }
         "nomac_look" => {
             v.push("look".into());
-            if a.get("all").and_then(|x| x.as_bool()) == Some(true) { v.push("--all".into()); }
-            if let Some(l) = nu("limit") { v.extend(["--limit".into(), l]); }
+            if a.get("all").and_then(|x| x.as_bool()) == Some(true) {
+                v.push("--all".into());
+            }
+            if let Some(l) = nu("limit") {
+                v.extend(["--limit".into(), l]);
+            }
         }
         "nomac_do" => {
             v.extend(["do".into(), st("command")?]);
-            if a.get("verify").and_then(|x| x.as_bool()) == Some(true) { v.push("--verify".into()); }
+            if a.get("verify").and_then(|x| x.as_bool()) == Some(true) {
+                v.push("--verify".into());
+            }
         }
         "nomac_expect" => {
             v.extend(["expect".into(), st("target")?]);
-            if let Some(t) = nu("timeout") { v.extend(["--timeout".into(), t]); }
+            if let Some(t) = nu("timeout") {
+                v.extend(["--timeout".into(), t]);
+            }
         }
         "nomac_shot" => {
             v.push("shot".into());
-            if let Some(p) = st("path") { v.push(p); }
+            if let Some(p) = st("path") {
+                v.push(p);
+            }
         }
         "nomac_settle" => {
             v.push("settle".into());
-            if let Some(t) = nu("timeout") { v.extend(["--timeout".into(), t]); }
+            if let Some(t) = nu("timeout") {
+                v.extend(["--timeout".into(), t]);
+            }
         }
         "nomac_sdk" => v.extend(["sdk".into(), st("path")?]),
         _ => return None,
@@ -134,11 +175,15 @@ pub fn cmd_mcp() -> ! {
     let mut out = std::io::stdout();
     for line in stdin.lock().lines() {
         let Ok(line) = line else { break };
-        let Ok(req) = serde_json::from_str::<Value>(&line) else { continue };
+        let Ok(req) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
         let id = req.get("id").cloned();
         let method = req["method"].as_str().unwrap_or("");
         let result: Option<Value> = match method {
-            "initialize" => Some(json!({"protocolVersion": req["params"]["protocolVersion"].as_str().unwrap_or("2024-11-05"), "capabilities": {"tools": {}}, "serverInfo": {"name": "nomac", "version": env!("CARGO_PKG_VERSION")}})),
+            "initialize" => Some(
+                json!({"protocolVersion": req["params"]["protocolVersion"].as_str().unwrap_or("2024-11-05"), "capabilities": {"tools": {}}, "serverInfo": {"name": "nomac", "version": env!("CARGO_PKG_VERSION")}}),
+            ),
             "tools/list" => Some(json!({"tools": tools()})),
             "tools/call" => {
                 let name = req["params"]["name"].as_str().unwrap_or("");
@@ -146,9 +191,13 @@ pub fn cmd_mcp() -> ! {
                 match argv(name, &a) {
                     Some(av) => {
                         let (code, v, _) = self_run(&av);
-                        Some(json!({"content": [{"type": "text", "text": v.to_string()}], "isError": code != 0}))
+                        Some(
+                            json!({"content": [{"type": "text", "text": v.to_string()}], "isError": code != 0}),
+                        )
                     }
-                    None => Some(json!({"content": [{"type": "text", "text": "unknown tool or missing argument"}], "isError": true})),
+                    None => Some(
+                        json!({"content": [{"type": "text", "text": "unknown tool or missing argument"}], "isError": true}),
+                    ),
                 }
             }
             "ping" => Some(json!({})),
@@ -158,7 +207,11 @@ pub fn cmd_mcp() -> ! {
             let _ = writeln!(out, "{}", json!({"jsonrpc": "2.0", "id": id, "result": r}));
             let _ = out.flush();
         } else if req.get("id").is_some() {
-            let _ = writeln!(out, "{}", json!({"jsonrpc": "2.0", "id": req["id"], "error": {"code": -32601, "message": "method not found"}}));
+            let _ = writeln!(
+                out,
+                "{}",
+                json!({"jsonrpc": "2.0", "id": req["id"], "error": {"code": -32601, "message": "method not found"}})
+            );
             let _ = out.flush();
         }
     }

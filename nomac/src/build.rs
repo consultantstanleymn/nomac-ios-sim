@@ -83,8 +83,12 @@ fn tail(s: &str, n: usize) -> String {
 
 pub fn cmd_build(r: &Runner, args: &mut Vec<String>) -> R {
     let ent = take_val(args, "--entitlements");
-    let secs: u64 = take_val(args, "--timeout").and_then(|v| v.parse().ok()).unwrap_or(3600);
-    let dir = args.first().cloned().ok_or_else(|| Fail::usage("build needs the app directory (a throwaway copy readable by the sandbox user)"))?;
+    let secs: u64 = take_val(args, "--timeout")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(3600);
+    let dir = args.first().cloned().ok_or_else(|| {
+        Fail::usage("build needs the app directory (a throwaway copy readable by the sandbox user)")
+    })?;
     let mut steps: Vec<Value> = vec![];
 
     let kind_script = r#"d="$1"; if [ -f "$d/Package.swift" ] && [ -f "$d/xtool.yml" ]; then echo swiftpm; elif [ -f "$d/ios/Podfile" ] && [ -f "$d/package.json" ]; then echo expo; elif [ -d "$d" ]; then echo unknown; else echo missing; fi"#;
@@ -101,7 +105,16 @@ pub fn cmd_build(r: &Runner, args: &mut Vec<String>) -> R {
         let o = r.shell("python3 -c \"$1\" \"$2\"", &[&py_scene(&ios), &ios], 60)?;
         match o.code {
             0 => steps.push(step("uiscene", "ok", o.stdout.trim())),
-            _ => return Err(Fail::new("patch", 1, format!("uiscene patch failed: {}", tail(&format!("{}{}", o.stdout, o.stderr), 3)))),
+            _ => {
+                return Err(Fail::new(
+                    "patch",
+                    1,
+                    format!(
+                        "uiscene patch failed: {}",
+                        tail(&format!("{}{}", o.stdout, o.stderr), 3)
+                    ),
+                ))
+            }
         }
         let ml = r.shell(
             r#"d="$1"; if grep -q "@react-native-ml-kit/" "$d/package.json"; then if [ -f "$d/react-native.config.js" ]; then if grep -q "ml-kit" "$d/react-native.config.js"; then echo present; else echo manual; fi; else echo need; fi; else echo none; fi"#,
@@ -120,15 +133,26 @@ pub fn cmd_build(r: &Runner, args: &mut Vec<String>) -> R {
             "present" => steps.push(step("mlkit-exclude", "ok", "already excluded")),
             _ => steps.push(step("mlkit-exclude", "skipped", "no ML Kit")),
         }
-        let has_pods = r.shell("test -d \"$1/ios/Pods\" && echo y || echo n", &[&dir], 20)?.stdout.trim() == "y";
+        let has_pods = r
+            .shell("test -d \"$1/ios/Pods\" && echo y || echo n", &[&dir], 20)?
+            .stdout
+            .trim()
+            == "y";
         if need_pod || !has_pods {
             let o = r.x86sim(&["dev", "pod", &dir, "ios", "install"], secs)?;
             if o.code != 0 {
-                return Err(Fail::new("pods", 1, tail(&format!("{}{}", o.stdout, o.stderr), 8)).hint(match_known(&format!("{}{}", o.stdout, o.stderr)).join("; ")));
+                return Err(
+                    Fail::new("pods", 1, tail(&format!("{}{}", o.stdout, o.stderr), 8))
+                        .hint(match_known(&format!("{}{}", o.stdout, o.stderr)).join("; ")),
+                );
             }
             steps.push(step("pod-install", "ok", ""));
         } else {
-            steps.push(step("pod-install", "skipped", "Pods exist and config unchanged"));
+            steps.push(step(
+                "pod-install",
+                "skipped",
+                "Pods exist and config unchanged",
+            ));
         }
     }
 
@@ -142,9 +166,18 @@ pub fn cmd_build(r: &Runner, args: &mut Vec<String>) -> R {
         }
         return Err(f);
     }
-    let app = o.stdout.lines().rev().find(|l| l.trim().ends_with(".app")).map(|l| l.trim().replace("app: ", "")).unwrap_or_default();
+    let app = o
+        .stdout
+        .lines()
+        .rev()
+        .find(|l| l.trim().ends_with(".app"))
+        .map(|l| l.trim().replace("app: ", ""))
+        .unwrap_or_default();
     if app.is_empty() {
-        return Err(Fail::new("build", 1, "build finished but no .app path was printed").hint(tail(&log, 4)));
+        return Err(
+            Fail::new("build", 1, "build finished but no .app path was printed")
+                .hint(tail(&log, 4)),
+        );
     }
     steps.push(step("build", "ok", &app));
 
