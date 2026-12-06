@@ -171,7 +171,7 @@ fn mcp_lists_and_calls_tools() {
 
 fn state(name: &str) -> String {
     let p = std::env::temp_dir().join(name);
-    for ext in ["", ".tried", ".changed"] {
+    for ext in ["", ".tried", ".changed", ".count"] {
         let _ = std::fs::remove_file(format!("{}{}", p.display(), ext));
     }
     p.display().to_string()
@@ -180,8 +180,11 @@ fn state(name: &str) -> String {
 #[test]
 fn do_retries_a_timeout_when_the_screen_did_not_change() {
     let st = state("nomac-fake-retry");
-    let (code, v) = nomac(&["do", "tap", "Continue"], &[("FAKE_STATE", &st)]);
-    assert_eq!(code, 0);
+    let (code, v) = nomac(
+        &["do", "tap", "Continue", "--timeout", "1"],
+        &[("FAKE_STATE", &st)],
+    );
+    assert_eq!(code, 0, "{}", v);
     assert_eq!(v["data"]["attempts"], 2);
     assert!(v["data"].get("recovered").is_none());
 }
@@ -190,7 +193,7 @@ fn do_retries_a_timeout_when_the_screen_did_not_change() {
 fn do_does_not_repeat_a_tap_that_landed() {
     let st = state("nomac-fake-landed");
     let (code, v) = nomac(
-        &["do", "tap", "Continue"],
+        &["do", "tap", "Continue", "--timeout", "1"],
         &[("FAKE_STATE", &st), ("FAKE_MODE", "landed")],
     );
     assert_eq!(code, 0);
@@ -202,7 +205,7 @@ fn do_does_not_repeat_a_tap_that_landed() {
 fn do_unsafe_fails_on_timeout() {
     let st = state("nomac-fake-unsafe");
     let (code, v) = nomac(
-        &["do", "tap", "Continue", "--unsafe"],
+        &["do", "tap", "Continue", "--unsafe", "--timeout", "1"],
         &[("FAKE_STATE", &st)],
     );
     assert_eq!(code, 4);
@@ -377,4 +380,45 @@ fn run_refuses_unsafe_or_wrong_app_paths() {
     }
     assert!(!home.join("nomac-inbox").exists());
     assert!(!std::path::Path::new("pwned").exists());
+}
+
+fn tries(st: &str) -> usize {
+    std::fs::read_to_string(format!("{}.count", st))
+        .map(|s| s.lines().count())
+        .unwrap_or(0)
+}
+
+#[test]
+fn do_does_not_retry_when_the_screen_cannot_be_read() {
+    let st = state("nomac-fake-nosnap");
+    let (code, v) = nomac(
+        &["do", "tap", "Continue", "--timeout", "1"],
+        &[("FAKE_STATE", &st), ("FAKE_NOSNAP", "1")],
+    );
+    assert_eq!(code, 4, "{}", v);
+    assert_eq!(v["error"]["code"], "timeout");
+    assert!(v["error"]["hint"]
+        .as_str()
+        .unwrap()
+        .contains("not repeated"));
+    assert_eq!(tries(&st), 1);
+}
+
+#[test]
+fn do_does_not_retry_a_verb_that_can_act_twice() {
+    let st = state("nomac-fake-type");
+    let (code, v) = nomac(
+        &["do", "type", "hello", "--timeout", "1"],
+        &[("FAKE_STATE", &st)],
+    );
+    assert_eq!(code, 4, "{}", v);
+    assert!(v["error"]["hint"].as_str().unwrap().contains("act twice"));
+    assert_eq!(tries(&st), 1);
+}
+
+#[test]
+fn exit_124_from_x86sim_itself_is_not_a_nomac_timeout() {
+    let (code, v) = nomac(&["do", "tap", "Continue"], &[("FAKE_EXIT124", "1")]);
+    assert_eq!(code, 1, "{}", v);
+    assert_eq!(v["error"]["code"], "action");
 }

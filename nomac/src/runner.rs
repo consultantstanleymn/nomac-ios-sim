@@ -136,10 +136,14 @@ impl Runner {
         c
     }
 
-    fn finish(&self, mut c: Command) -> Result<Out, Fail> {
+    /// Run the command. `secs` is the limit given to `timeout`: exit 124 or 137 is a nomac
+    /// timeout only when that much time went by. A program that exits 124 by itself is not one.
+    fn finish(&self, mut c: Command, secs: u64) -> Result<Out, Fail> {
+        let t0 = std::time::Instant::now();
         let o = c
             .output()
             .map_err(|e| Fail::setup(format!("cannot start command: {}", e)))?;
+        let fired = t0.elapsed() >= std::time::Duration::from_secs(secs);
         let out = Out {
             code: o.status.code().unwrap_or(-1),
             stdout: String::from_utf8_lossy(&o.stdout).into_owned(),
@@ -151,7 +155,7 @@ impl Runner {
             return Err(Fail::setup("sudo needs a password for the sandbox user")
                 .hint("allow `sudo -n -u iossim` without a password, or run nomac as that user"));
         }
-        if out.code == 124 || out.code == 137 {
+        if (out.code == 124 || out.code == 137) && fired {
             return Err(
                 Fail::timeout("command ran past its timeout and was stopped").hint(
                     "the device is slow; run `nomac settle`, then retry with a larger --timeout",
@@ -161,18 +165,25 @@ impl Runner {
         Ok(out)
     }
 
+    /// The test stand-in, under the same `timeout` as the real program.
+    fn fake_cmd(f: &str, secs: u64) -> Command {
+        let mut c = Command::new("timeout");
+        c.args(["-k", "5", &secs.to_string(), f]);
+        c
+    }
+
     /// Run `x86sim --phone NAME <args>`.
     pub fn x86sim(&self, args: &[&str], secs: u64) -> Result<Out, Fail> {
         if let Some(f) = &self.fake {
-            let mut c = Command::new(f);
+            let mut c = Self::fake_cmd(f, secs);
             c.args(args);
-            return self.finish(c);
+            return self.finish(c, secs);
         }
         let script = format!(
             "export X86SIM_DARLING_MODE=userns HOME='{h}'; cd '{d}' && exec ./AppRun x86sim --phone '{p}' \"$@\"",
             h = self.home, d = self.dir, p = self.phone
         );
-        self.finish(self.wrap(secs, &script, args))
+        self.finish(self.wrap(secs, &script, args), secs)
     }
 
     /// Run a shell script as the sandbox user. Positional args are $1...
@@ -180,21 +191,21 @@ impl Runner {
         if self.fake.is_some() {
             return Err(Fail::setup("shell is not available with NOMAC_FAKE"));
         }
-        self.finish(self.wrap(secs, script, args))
+        self.finish(self.wrap(secs, script, args), secs)
     }
 
     /// Start or stop the device: `x86sim-aot --device NAME sim start|stop`.
     pub fn sim(&self, action: &str, secs: u64) -> Result<Out, Fail> {
         if let Some(f) = &self.fake {
-            let mut c = Command::new(f);
+            let mut c = Self::fake_cmd(f, secs);
             c.args(["sim", action]);
-            return self.finish(c);
+            return self.finish(c, secs);
         }
         let script = format!(
             "export X86SIM_DARLING_MODE=userns HOME='{h}'; cd '{d}' && exec ./AppRun aot --device '{p}' sim \"$1\"",
             h = self.home, d = self.dir, p = self.phone
         );
-        self.finish(self.wrap(secs, &script, &[action]))
+        self.finish(self.wrap(secs, &script, &[action]), secs)
     }
 
     /// Copy an `.app` folder into `HOME/nomac-inbox` of the sandbox user and return the new path.
@@ -220,7 +231,7 @@ impl Runner {
         if let Some(out) = tar.stdout.take() {
             c.stdin(Stdio::from(out));
         }
-        let res = self.finish(c);
+        let res = self.finish(c, 600);
         let tar_ok = tar.wait().map(|s| s.success()).unwrap_or(false);
         let o = res?;
         if o.code != 0 || !tar_ok {

@@ -395,7 +395,8 @@ fn cmd_do(r: &Runner, args: &mut Vec<String>) -> R {
         words.push("none".into());
     }
     // Safe mode: if the call times out, do not repeat it blind. A tap that timed out may have landed.
-    // Compare the screen signature: changed means it landed; unchanged means it is safe to try once more.
+    // Compare the screen signature: changed means it landed. Only a verb that is safe to repeat is
+    // tried once more, and only when both signatures are known and equal.
     let before = if verify || safe {
         rev_now(r).ok()
     } else {
@@ -418,15 +419,23 @@ fn cmd_do(r: &Runner, args: &mut Vec<String>) -> R {
             Err(e) if e.code == "timeout" && safe && attempts < 2 => {
                 std::thread::sleep(Duration::from_secs(3));
                 let after = rev_now(r).ok();
-                if before.is_some() && after.is_some() && before != after {
-                    recovered = true;
-                    break nomac::runner::Out {
-                        code: 0,
-                        stdout: "timed out, but the screen changed: the action landed".into(),
-                        stderr: String::new(),
-                    };
+                match retry_choice(&verb, before.as_deref(), after.as_deref()) {
+                    Retry::Landed => {
+                        recovered = true;
+                        break nomac::runner::Out {
+                            code: 0,
+                            stdout: "timed out, but the screen changed: the action landed".into(),
+                            stderr: String::new(),
+                        };
+                    }
+                    Retry::Again => attempts += 1,
+                    Retry::Stop(why) => {
+                        return Err(e.hint(format!(
+                            "not repeated: {}; run `nomac look` before you act again",
+                            why
+                        )))
+                    }
                 }
-                attempts += 1;
             }
             Err(e) => return Err(e),
         }
@@ -441,6 +450,38 @@ fn cmd_do(r: &Runner, args: &mut Vec<String>) -> R {
         d["rev"] = json!(a);
     }
     Ok(d)
+}
+
+/// Verbs that do no harm when they run twice. `type`, `fill`, `set-value`, `key`, `press`,
+/// `open` and `openurl` can act twice (text typed twice, a form sent twice), so they are not here.
+const REPEATABLE: [&str; 10] = [
+    "tap",
+    "long-press",
+    "scroll",
+    "scroll-to",
+    "swipe",
+    "drag",
+    "home",
+    "app",
+    "lock",
+    "terminate",
+];
+
+#[derive(Debug, PartialEq)]
+enum Retry {
+    Landed,
+    Again,
+    Stop(&'static str),
+}
+
+/// What to do after a timed-out action, from the screen signature before and after it.
+fn retry_choice(verb: &str, before: Option<&str>, after: Option<&str>) -> Retry {
+    match (before, after) {
+        (Some(b), Some(a)) if b != a => Retry::Landed,
+        (Some(_), Some(_)) if REPEATABLE.contains(&verb) => Retry::Again,
+        (Some(_), Some(_)) => Retry::Stop("this verb can act twice"),
+        _ => Retry::Stop("the screen could not be read, so nomac cannot tell if the action landed"),
+    }
 }
 
 fn rev_now(r: &Runner) -> Result<String, Fail> {
@@ -462,11 +503,12 @@ fn cmd_expect(r: &Runner, args: &mut [String]) -> R {
         .position(|a| a == "--timeout")
         .and_then(|i| args.get(i + 1))
         .and_then(|v| v.parse::<u64>().ok())
-        .unwrap_or(10);
+        .unwrap_or(10)
+        .saturating_add(60);
     let mut full = vec!["expect".to_string()];
     full.extend(args.iter().cloned());
     let refs: Vec<&str> = full.iter().map(|s| s.as_str()).collect();
-    let o = r.x86sim(&refs, t + 60)?;
+    let o = r.x86sim(&refs, t)?;
     let text = trim(&format!("{}{}", o.stdout, o.stderr), 500);
     match o.code {
         0 => {
@@ -766,4 +808,33 @@ fn main() {
     let text = std::env::args().any(|a| a == "--text");
     let code = emit(run(), text, t0);
     std::process::exit(code);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn retry_only_when_safe() {
+        assert_eq!(retry_choice("tap", Some("a"), Some("b")), Retry::Landed);
+        assert_eq!(retry_choice("tap", Some("a"), Some("a")), Retry::Again);
+        assert_eq!(retry_choice("swipe", Some("a"), Some("a")), Retry::Again);
+        assert!(matches!(
+            retry_choice("type", Some("a"), Some("a")),
+            Retry::Stop(_)
+        ));
+        assert!(matches!(
+            retry_choice("openurl", Some("a"), Some("a")),
+            Retry::Stop(_)
+        ));
+        assert!(matches!(
+            retry_choice("tap", None, Some("a")),
+            Retry::Stop(_)
+        ));
+        assert!(matches!(
+            retry_choice("tap", Some("a"), None),
+            Retry::Stop(_)
+        ));
+        assert!(matches!(retry_choice("tap", None, None), Retry::Stop(_)));
+    }
 }
