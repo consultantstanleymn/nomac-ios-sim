@@ -1,0 +1,4 @@
+# F4: open a deep link in swiftui-sample, check the detail screen.
+run com.example.SwiftUISample
+device open sample://detail/7
+expect "Detail of Item 7" --timeout 30

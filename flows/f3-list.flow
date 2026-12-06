@@ -1,0 +1,6 @@
+# F3: scroll the 60-item list to item 40, open it, check the detail screen.
+run com.example.SwiftUISample
+do tap "List"
+do scroll-to "Item 40"
+do tap "Item 40"
+expect "Detail of Item 40" --timeout 30

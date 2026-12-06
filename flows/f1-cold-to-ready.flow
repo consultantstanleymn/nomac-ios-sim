@@ -1,0 +1,4 @@
+# F1: stop the phone, start it cold, wait for the home screen.
+down
+up --timeout 900
+expect "Settings" --timeout 180

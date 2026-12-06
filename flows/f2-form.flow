@@ -1,0 +1,8 @@
+# F2: fill the form on swiftui-sample, save, check the result.
+run com.example.SwiftUISample
+do tap "Form"
+# `do fill` fails on SwiftUI text fields in x86Sim 0.11.0 (focus check, see docs/RESULTS.md): use type --into.
+do type "Ada Lovelace" --into "Name"
+do type "ada@example.com" --into "Email"
+do tap "Save"
+expect "Saved" --timeout 30

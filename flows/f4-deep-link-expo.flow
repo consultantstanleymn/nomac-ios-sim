@@ -1,0 +1,4 @@
+# F4 (Expo): open a deep link in expo-sample, check the detail screen. Metro must run.
+run com.example.exposample --timeout 300
+device open sample://detail/7
+expect "Detail of Item 7" --timeout 60

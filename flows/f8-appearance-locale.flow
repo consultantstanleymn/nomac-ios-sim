@@ -1,0 +1,11 @@
+# F8: dark mode and French, check the app, then set light mode and English again.
+device appearance dark
+device locale fr-CA
+run com.example.SwiftUISample
+expect "Bonjour depuis Linux" --timeout 30
+expect "Appearance: Dark" --timeout 30
+device appearance light
+device locale en-US
+run com.example.SwiftUISample
+expect "Hello from Linux" --timeout 30
+expect "Appearance: Light" --timeout 30

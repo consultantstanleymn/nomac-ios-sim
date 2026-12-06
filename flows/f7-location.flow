@@ -1,0 +1,7 @@
+# F7: grant location without a prompt, set a position, check that the app reads it.
+device privacy grant location com.example.SwiftUISample
+device location 37.3349,-122.0090
+run com.example.SwiftUISample
+do tap "Location"
+do tap "Get location"
+expect "Lat 37.3349, Lon -122.0090" --timeout 60

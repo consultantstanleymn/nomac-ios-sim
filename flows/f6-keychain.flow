@@ -1,0 +1,9 @@
+# F6: save a secret in the keychain, start the app again, read it back.
+run com.example.SwiftUISample
+do tap "Keychain"
+do type "s3cret-42" --into "Secret"
+do tap "Save secret"
+expect "Keychain: saved" --timeout 30
+run com.example.SwiftUISample
+do tap "Keychain"
+expect "Stored: s3cret-42" --timeout 30

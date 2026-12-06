@@ -1,0 +1,9 @@
+# F5 part 1: start expo-sample, load the bundle from Metro (localhost:8081), open the Tests tab.
+# Use it on a fresh install (the launcher shows). After the first load the dev client reloads the last
+# bundle by itself; then use f5-expo-hot-reload.sh, which opens the URL only when needed.
+# Metro must run first: nomac x86sim dev metro DIR (never with CI=1: it turns off Fast Refresh).
+run com.example.exposample --timeout 300
+device open exp+expo-sample://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081
+expect "Tests" --timeout 300
+do tap "Tests"
+expect "Reload marker: A" --timeout 60
