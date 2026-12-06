@@ -519,6 +519,35 @@ fn cmd_expect(r: &Runner, args: &mut [String]) -> R {
     }
 }
 
+/// The accessibility text of the screen (labels, values and ids). This is not the pixels.
+fn screen_text(r: &Runner) -> Result<String, Fail> {
+    let s = r.snapshot(90)?;
+    let mut text = String::new();
+    for e in s["elements"].as_array().unwrap_or(&vec![]) {
+        for k in ["label", "value", "id"] {
+            if let Some(v) = e[k].as_str() {
+                text.push_str(v);
+                text.push('\n');
+            }
+        }
+    }
+    Ok(text)
+}
+
+/// Fail when a denied name is in the accessibility text of the screen.
+fn deny_check(r: &Runner, deny: &[String]) -> Result<(), Fail> {
+    let hits = deny_hits(&screen_text(r)?, deny);
+    if hits.is_empty() {
+        return Ok(());
+    }
+    Err(Fail::new(
+        "redact",
+        1,
+        format!("screen shows denied names: {}", hits.join(", ")),
+    )
+    .hint("change the screen, or pass --allow-private for a private copy (the check reads accessibility text only, not pixels)"))
+}
+
 fn cmd_shot(r: &Runner, args: &mut Vec<String>) -> R {
     let raw = take_flag(args, "--raw");
     let allow = take_flag(args, "--allow-private");
@@ -526,27 +555,13 @@ fn cmd_shot(r: &Runner, args: &mut Vec<String>) -> R {
         .first()
         .cloned()
         .unwrap_or_else(|| format!("./nomac-{}.png", now_ms() / 1000));
+    if out.starts_with('-') {
+        return Err(Fail::usage(format!("unknown option '{}'", out)));
+    }
     let deny = deny_list();
-    if !deny.is_empty() && !allow {
-        let s = r.snapshot(90)?;
-        let mut text = String::new();
-        for e in s["elements"].as_array().unwrap_or(&vec![]) {
-            for k in ["label", "value", "id"] {
-                if let Some(v) = e[k].as_str() {
-                    text.push_str(v);
-                    text.push('\n');
-                }
-            }
-        }
-        let hits = deny_hits(&text, &deny);
-        if !hits.is_empty() {
-            return Err(Fail::new(
-                "redact",
-                1,
-                format!("screen shows denied names: {}", hits.join(", ")),
-            )
-            .hint("change the screen, or pass --allow-private for a private copy"));
-        }
+    let check = !deny.is_empty() && !allow;
+    if check {
+        deny_check(r, &deny)?;
     }
     if !raw {
         let _ = r.x86sim(
@@ -569,7 +584,21 @@ fn cmd_shot(r: &Runner, args: &mut Vec<String>) -> R {
             60,
         );
     }
-    let tmp = format!("/tmp/nomac-{}-{}.png", std::process::id(), now_ms());
+    let dir = r.temp_dir()?;
+    let res = shot_into(r, &dir);
+    r.remove_temp_dir(&dir);
+    let bytes = res?;
+    // The screen can change while the picture is taken: check again before the file is saved.
+    if check {
+        deny_check(r, &deny)?;
+    }
+    std::fs::write(&out, &bytes)
+        .map_err(|e| Fail::new("io", 1, format!("cannot write {}: {}", out, e)))?;
+    Ok(json!({"path": out, "bytes": bytes.len()}))
+}
+
+fn shot_into(r: &Runner, dir: &str) -> Result<Vec<u8>, Fail> {
+    let tmp = format!("{}/shot.png", dir);
     let o = r.x86sim(&["screenshot", &tmp], 120)?;
     if o.code != 0 {
         return Err(Fail::new("device", EXIT_BUSY, trim(&o.stderr, 300))
@@ -579,9 +608,7 @@ fn cmd_shot(r: &Runner, args: &mut Vec<String>) -> R {
     if bytes.len() < 100 {
         return Err(Fail::new("device", EXIT_BUSY, "screenshot is empty"));
     }
-    std::fs::write(&out, &bytes)
-        .map_err(|e| Fail::new("io", 1, format!("cannot write {}: {}", out, e)))?;
-    Ok(json!({"path": out, "bytes": bytes.len()}))
+    Ok(bytes)
 }
 
 fn user_apps(r: &Runner) -> Result<Vec<String>, Fail> {
@@ -792,6 +819,16 @@ fn run() -> Result<(Value, Option<String>), Fail> {
         "sdk" => cmd_sdk(&r, &mut args).map(|d| (d, None)),
         "device" => nomac::device::cmd_device(&r, &mut args).map(|d| (d, None)),
         "x86sim" => {
+            if args
+                .first()
+                .map(|a| a == "screenshot" || a == "recordVideo")
+                == Some(true)
+            {
+                return Err(Fail::usage(
+                    "the x86sim passthrough does not take screenshots: it would skip the NOMAC_DENY check",
+                )
+                .hint("use `nomac shot OUT.png`"));
+            }
             let refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
             let o = r.x86sim(&refs, 300)?;
             Ok((

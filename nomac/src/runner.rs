@@ -244,6 +244,71 @@ impl Runner {
         Ok(format!("{}/{}", inbox, name))
     }
 
+    /// A new private folder (mode 700) for one screenshot, owned by the user that runs x86sim:
+    /// `HOME/.cache/nomac/shot.XXXXXX` (made with `mktemp -d` for the sandbox user).
+    /// Remove it with `remove_temp_dir`.
+    pub fn temp_dir(&self) -> Result<String, Fail> {
+        let base = format!("{}/.cache/nomac", self.home);
+        let d = match &self.user {
+            None => {
+                use std::os::unix::fs::DirBuilderExt;
+                std::fs::create_dir_all(&base).map_err(|e| Fail::setup(e.to_string()))?;
+                let nanos = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.subsec_nanos())
+                    .unwrap_or(0);
+                let mut made = None;
+                for n in 0..20u32 {
+                    let d = format!("{}/shot.{}{}{}", base, std::process::id(), nanos, n);
+                    // create (not create_all) fails when the name exists: no one can plant it first.
+                    if std::fs::DirBuilder::new().mode(0o700).create(&d).is_ok() {
+                        made = Some(d);
+                        break;
+                    }
+                }
+                made.ok_or_else(|| Fail::setup(format!("cannot make a folder in {}", base)))?
+            }
+            Some(_) => {
+                let o = self.finish(
+                    self.wrap(
+                        20,
+                        r#"mkdir -p -- "$1" && mktemp -d -- "$1/shot.XXXXXX""#,
+                        &[&base],
+                    ),
+                    20,
+                )?;
+                if o.code != 0 {
+                    return Err(Fail::setup(format!(
+                        "cannot make a folder in {}: {}",
+                        base,
+                        o.stderr.trim()
+                    )));
+                }
+                o.stdout.trim().to_string()
+            }
+        };
+        if !safe(&d) || !d.starts_with(&format!("{}/shot.", base)) {
+            return Err(Fail::setup(format!("unexpected temp folder: {}", d)));
+        }
+        Ok(d)
+    }
+
+    /// Remove a folder that `temp_dir` made.
+    pub fn remove_temp_dir(&self, d: &str) {
+        let base = format!("{}/.cache/nomac/shot.", self.home);
+        if !safe(d) || !d.starts_with(&base) || d.contains("..") {
+            return;
+        }
+        match &self.user {
+            None => {
+                let _ = std::fs::remove_dir_all(d);
+            }
+            Some(_) => {
+                let _ = self.finish(self.wrap(20, r#"rm -rf -- "$1""#, &[d]), 20);
+            }
+        }
+    }
+
     /// Read a file the sandbox user wrote, then delete it.
     pub fn take_file(&self, path: &str) -> Result<Vec<u8>, Fail> {
         if !safe(path) {

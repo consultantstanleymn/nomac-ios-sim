@@ -50,7 +50,7 @@ Write one nomac command per line in a `.flow` file. Run `nomac test x.flow --jun
 
 - The simulator is slow on CPU drawing. A tap can take seconds.
 - There is no camera. There is no microphone by default. There is no Google ML Kit in simulator builds.
-- Set `NOMAC_DENY` to a list of private names. `shot` then refuses to save a screen that shows them.
+- Set `NOMAC_DENY` to a list of private names. `shot` then refuses to save a screen that shows them. The check reads the accessibility text (labels, values, ids), not the pixels. A name inside a picture is not found. `nomac x86sim screenshot` is refused, so use `nomac shot`.
 - Stop processes by PID. Do not set `CI=1` for Metro.
 - nomac does not ship Apple files. The user downloads them. See docs/LEGAL.md.
 - Every call is logged to `~/.cache/nomac/trace.jsonl`.

@@ -422,3 +422,51 @@ fn exit_124_from_x86sim_itself_is_not_a_nomac_timeout() {
     assert_eq!(code, 1, "{}", v);
     assert_eq!(v["error"]["code"], "action");
 }
+
+#[test]
+fn shot_checks_the_screen_again_after_the_picture() {
+    let st = state("nomac-fake-shot-late");
+    let out = std::env::temp_dir().join("nomac-test-shot-late.png");
+    let _ = std::fs::remove_file(&out);
+    // The first look shows "Sign in"; the screen then changes to "Signed in" (denied).
+    let (code, v) = nomac(
+        &["shot", out.to_str().unwrap()],
+        &[
+            ("NOMAC_DENY", "signed in"),
+            ("FAKE_STATE", &st),
+            ("FAKE_SHOT_CHANGES", "1"),
+        ],
+    );
+    assert_eq!(code, 1, "{}", v);
+    assert_eq!(v["error"]["code"], "redact");
+    assert!(!out.exists());
+}
+
+#[test]
+fn shot_uses_a_private_temp_folder_and_removes_it() {
+    let d = scratch("shotdir");
+    let log = d.join("dir.log");
+    let out = d.join("out.png");
+    let (code, v) = nomac(
+        &["shot", out.to_str().unwrap()],
+        &[
+            ("HOME", d.to_str().unwrap()),
+            ("FAKE_SHOT_DIR_LOG", log.to_str().unwrap()),
+        ],
+    );
+    assert_eq!(code, 0, "{}", v);
+    let l = std::fs::read_to_string(&log).unwrap();
+    let mut it = l.lines();
+    let dir = it.next().unwrap();
+    assert!(dir.starts_with(&format!("{}/.cache/nomac/shot.", d.display())));
+    assert_eq!(it.next().unwrap(), "700");
+    assert!(!std::path::Path::new(dir).exists());
+    assert!(out.exists());
+}
+
+#[test]
+fn x86sim_passthrough_refuses_screenshots() {
+    let (code, v) = nomac(&["x86sim", "screenshot", "/tmp/x.png"], &[]);
+    assert_eq!(code, 2, "{}", v);
+    assert!(v["error"]["hint"].as_str().unwrap().contains("nomac shot"));
+}

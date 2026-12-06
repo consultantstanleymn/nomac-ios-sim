@@ -15,7 +15,7 @@ These errors were seen with nomac 0.2 and x86Sim 0.11.0 on one machine. Run `nom
 | Boot log: "hot set wants 2252 MB, slab holds 1736 MB" | The AOT image keeps only part of the hot code. | This is a log line from x86Sim. It did not stop our boots. |
 | `nomac up` refuses to start | Memory is short. | Close other programs. One phone needs about 3.3 GB at boot with an AOT image. It grew to 5.9 GB, with a peak of 10.4 GB, during a long build session. |
 | Exit 3 or 4 from any command | The device is busy or slow. | Run `nomac settle`. Try once more. Do not retry fast. |
-| `shot` fails with a `redact` error | A name on your deny list is on screen. | Change the screen. Or edit `NOMAC_DENY`. `--allow-private` skips the check. |
+| `shot` fails with a `redact` error | A name on your deny list is on screen. | Change the screen. Or edit `NOMAC_DENY`. `--allow-private` skips the check. The check reads accessibility text, not pixels. |
 | `x86sim device delete NAME --stop` leaves a root-owned folder in `~/.cache/x86sim/a64prefix-NAME.workdir` | The installed Darling is too old for `darling remove-workdir`. | Reinstall Darling, or remove the folder as root. Check the path before you run any delete command. |
 | Running x86Sim 0.11.0 changes the links under `~/.local/share/x86sim` | 0.11.0 re-points `cli`, `host`, `linux`, `tools` and `tests` to its own folder. | To go back to 0.8.1, run the 0.8.1 AppRun. We did not test this. |
 

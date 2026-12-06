@@ -16,7 +16,8 @@ nomac is a wrapper. It runs `x86sim` and, by default, `sudo -n -u iossim`. nomac
 - x86Sim is young and unaudited by us. We suggest you run it as a separate sandbox user with a locked password. See `scripts/00-create-sandbox-user.sh`.
 - `nomac build` patches files. Run it only on a throwaway copy of your app.
 - `nomac mcp` gives an agent control of the simulator and its screenshots. Treat the agent as a user of that phone.
-- Set `NOMAC_DENY` to stop `shot` from saving screens that show private names.
+- Set `NOMAC_DENY` to stop `shot` from saving screens that show private names. `shot` checks the screen before and after the picture. The check reads the accessibility text only (labels, values, ids), not the pixels: text inside an image or a web view without accessibility text is not found. The `nomac x86sim` passthrough refuses `screenshot` and `recordVideo`, so the check cannot be skipped that way.
+- `shot` writes its temporary file in a new private folder (mode 700, made with `mktemp -d`) under `~/.cache/nomac` of the user that runs x86Sim, and removes the folder after.
 - nomac writes a call log to `~/.cache/nomac/trace.jsonl`. It can hold text you typed. Do not share it without a check.
 - Never put secrets into flow files.
 

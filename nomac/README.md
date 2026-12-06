@@ -60,6 +60,7 @@ With 0.11.0, nomac asks for `snapshot --json --compact` and reads the common app
 
 Environment: `NOMAC_USER` (`-` for none), `NOMAC_X86SIM_DIR`, `NOMAC_PHONE`, `NOMAC_DENY` (comma list of names that must
 not appear in a screenshot; also `~/.config/nomac/deny.txt`).
+The deny check reads the accessibility text of the screen (labels, values, ids), not the pixels. It runs before and after the picture. `nomac x86sim screenshot` is refused, so use `nomac shot`.
 
 ## Measured (2026-12-03, MacBook Pro 2015, iPhone 15 Pro simulator, iOS 27.2)
 

@@ -10,7 +10,9 @@ case "$1" in
     if [ -n "$FAKE_NEW" ]; then case "$*" in *--compact*) cat "$fx/${FAKE_SNAP:-snapshot-compact.json}" ;; *) cat "$fx/snapshot-full.json" ;; esac; exit 0; fi
     if [ -n "$FAKE_OFF" ] && [ ! -f "$FAKE_OFF.on" ]; then echo "x86sim: work is off (start it: sim_start)"; exit 1; fi; if [ -n "$FAKE_STATE" ] && [ -f "$FAKE_STATE.changed" ]; then sed 's/Sign in/Signed in/' "$dir/fixtures/snapshot.json"; else cat "$dir/fixtures/snapshot.json"; fi ;;
   expect) case "$*" in *missing*) echo 'FAIL "missing" (waited 1 s): nothing matches' ; exit 1 ;; *) echo 'PASS "x" after 5 ms: @e3'; echo 'second line' ;; esac ;;
-  screenshot) head -c 400 /dev/zero > "$2" ;;
+  screenshot) [ -n "$FAKE_SHOT_DIR_LOG" ] && { dirname "$2" > "$FAKE_SHOT_DIR_LOG"; stat -c %a "$(dirname "$2")" >> "$FAKE_SHOT_DIR_LOG"; }
+    [ -n "$FAKE_STATE" ] && [ -n "$FAKE_SHOT_CHANGES" ] && touch "$FAKE_STATE.changed"
+    head -c 400 /dev/zero > "$2" ;;
   tap|type) [ -n "$FAKE_EXIT124" ] && { echo "x86sim own failure" >&2; exit 124; }
     if [ -n "$FAKE_STATE" ]; then echo x >> "$FAKE_STATE.count"; fi
     # A slow action: sleep past the --timeout the test gives, so nomac's timeout fires.
