@@ -17,10 +17,10 @@ If you copy x86Sim code into nomac, that file must become GPL-3.0.
 | [x86Sim](https://github.com/x86sim/x86sim) and its contributors | The simulator engine nomac drives | GPL-3.0. Check its repository and its NOTICE file. |
 | Darling | Darwin layer inside x86Sim | GPL-3 with parts under APSL-2.0, BSD and MIT |
 | dynarmic | arm64 to x86 translation inside x86Sim | 0BSD |
-| metal2vulkan | Metal to Vulkan layer inside x86Sim | Check the x86Sim NOTICE |
+| metal2vulkan | Metal to Vulkan layer inside x86Sim | GPL-2.0-or-later OR LGPL-3.0-or-later (per the x86Sim NOTICE) |
 | Mesa lavapipe | CPU Vulkan drawing | MIT |
 | rcodesign (apple-platform-rs) | Code signing on Linux | MPL-2.0 |
-| xtool | Swift build tools and Darwin SDK for Linux | Check its repository |
+| xtool | Swift build tools and Darwin SDK for Linux | MIT |
 | ipsw | Apple firmware and runtime tools | MIT |
 | Swift toolchain | Compiler for the SwiftUI sample | Apache-2.0 |
 | CocoaPods | Dependency manager for React Native iOS builds | MIT |
