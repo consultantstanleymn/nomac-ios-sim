@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>SwiftUI Sample</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.example.SwiftUISample</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>sample</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>fr</string>
+	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>The sample shows your position on the Location screen.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>The sample checks if a camera is present.</string>
+</dict>
+</plist>

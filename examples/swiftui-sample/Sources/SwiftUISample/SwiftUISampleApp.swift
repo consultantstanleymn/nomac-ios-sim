@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct Sdk27ProofApp: App {
+struct SwiftUISampleApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()

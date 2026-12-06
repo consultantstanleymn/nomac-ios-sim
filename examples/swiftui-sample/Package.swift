@@ -3,7 +3,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "Sdk27Proof",
+    name: "SwiftUISample",
     platforms: [
         .iOS("27.0"),
         .macOS(.v14),
@@ -15,13 +15,13 @@ let package = Package(
         // An xtool project should contain exactly one library product,
         // representing the main app.
         .library(
-            name: "Sdk27Proof",
-            targets: ["Sdk27Proof"]
+            name: "SwiftUISample",
+            targets: ["SwiftUISample"]
         ),
     ],
     targets: [
         .target(
-            name: "Sdk27Proof"
+            name: "SwiftUISample"
         ),
     ]
 )
