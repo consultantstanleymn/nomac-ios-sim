@@ -1,0 +1,23 @@
+# nomac
+
+> nomac is a command-line and MCP layer. It lets coding agents build, run and test iOS apps on Linux, using the x86Sim engine. Quiet release 0.2, works with x86Sim 0.11.0. Not affiliated with Apple. Apple files are downloaded by the user.
+
+nomac uses x86Sim (https://github.com/x86sim/x86sim). The x86Sim authors wrote the simulator. nomac wraps it with short commands, JSON output and fixed exit codes.
+
+## Docs
+
+- [README](https://github.com/consultantstanleymn/nomac-ios-sim/blob/main/README.md): what works, what does not, quick start, verbs.
+- [Agent guide](https://github.com/consultantstanleymn/nomac-ios-sim/blob/main/AGENTS.md): the loop run, look, do, expect, shot.
+- [Claude Code skill](https://github.com/consultantstanleymn/nomac-ios-sim/blob/main/skills/nomac/SKILL.md): same text as the agent guide.
+- [Troubleshooting](https://github.com/consultantstanleymn/nomac-ios-sim/blob/main/docs/TROUBLESHOOTING.md)
+- [Legal note](https://github.com/consultantstanleymn/nomac-ios-sim/blob/main/docs/LEGAL.md): Apple's terms and the conflict with Linux use.
+- [Licences and credits](https://github.com/consultantstanleymn/nomac-ios-sim/blob/main/docs/LICENSES.md)
+- [Measured results](https://github.com/consultantstanleymn/nomac-ios-sim/blob/main/docs/RESULTS.md)
+
+## Facts
+
+- Start: `nomac up`. Loop: `nomac run`, `look`, `do`, `expect`, `shot`. MCP: `nomac mcp`.
+- Exit codes: 0 ok, 1 assertion, 2 usage, 3 device busy, 4 timeout, 5 setup.
+- Limits: no camera, no microphone by default, no Google ML Kit in simulator builds, slow CPU drawing, one phone on 15 GiB of RAM.
+- Measured on one host (i7-4770HQ, 15 GiB): boot 87 s with x86Sim 0.11.0 and an AOT image, tap plus screenshot median 0.72 s.
+- Author: Stanley Sujith Nelavala. Licence: MIT.

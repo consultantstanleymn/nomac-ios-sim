@@ -1,9 +1,0 @@
-# nomac
-> Agent CLI for the x86Sim iOS simulator on Linux (iOS 27, SDK 27). One Rust binary, JSON output, fixed exit codes.
-
-- Repo: https://github.com/consultantstanleymn/nomac-ios-sim (folder nomac/)
-- Agent guide: nomac/AGENTS.md
-- Claude Code skill: skills/nomac/SKILL.md
-- Loop: run, look, do, expect, shot. Build: nomac build DIR. Flows: nomac test FILE.flow --junit OUT.xml. MCP: nomac mcp.
-- Exit codes: 0 ok, 1 assertion, 2 usage, 3 device busy, 4 timeout, 5 setup.
-- Author: Stanley Sujith Nelavala. Licence: MIT.

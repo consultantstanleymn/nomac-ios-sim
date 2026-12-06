@@ -1,52 +1,132 @@
-# nomac-ios-sim
+# nomac
 
-**iOS simulation. No macOS.**
+nomac is a command-line and MCP layer. It lets coding agents build, run and test iOS apps on Linux, using the x86Sim engine.
 
-Run a React Native / Expo app in a real iOS 27.2 simulator on Linux. No Mac, no Xcode app, no cloud.
-This repo holds the small scripts, templates and notes from getting an Expo SDK 57 app to build, sign,
-install, log in and run on a 2015 MacBook running Fedora, using x86Sim 0.8.1,
-the xtool Darwin Swift SDK and CocoaPods.
+**Credit first.** nomac uses [x86Sim](https://github.com/x86sim/x86sim). We did not write the simulator. x86Sim does the hard work: it runs Apple's iOS simulator runtime on Linux. nomac is a small wrapper that gives an agent short commands, JSON output and fixed exit codes.
 
-```
-Linux  ->  x86Sim (Darling + arm64-to-x86 translation + Metal-to-Vulkan)  ->  iOS 27.2 simulator  ->  your app
-```
+**Status: quiet release 0.2. Works with x86Sim 0.11.0.** It is early software. It was tested on one machine (see "Measured results").
 
-## Status
+## What works and what does not yet
 
-Worked on one machine (Fedora 44, Haswell 2.2 GHz, 15 GiB RAM, CPU drawing). The scripts are small
-extracts of the manual steps. Read each one before you run it. They are not tested as a standalone installer.
-
-| Works | Does not work |
+| Works | Does not work yet |
 |---|---|
-| Build, sign, install, launch | Microphone, camera |
-| Metro, hot reload, login with TOTP | ML Kit scanning (pods excluded) |
-| Drive the UI from the shell (snapshot, tap, type) | Some Reanimated animations stall |
-| Local backend with real data | Slow input: taps take 10 to 80 s |
+| Start a phone, launch an app, tap, type, scroll | No camera |
+| Read the screen as a short list of elements | No microphone by default |
+| Assert text on screen, take a screenshot | No Google ML Kit in simulator builds |
+| Build an Expo, React Native or SwiftUI app for the simulator | Slow: the CPU draws the screen |
+| Run a flow file and write a JUnit report | One phone at a time on 15 GiB of RAM |
+| Serve the same actions as an MCP server | You must download Apple's runtime and SDK yourself |
+
+## Requirements
+
+- A Linux x86-64 machine. nomac was tested on Fedora 44. Check the x86Sim page for its exact needs.
+- x86Sim 0.11.0, installed by you. nomac also works with 0.8.x.
+- About 15 GiB of RAM and about 50 GB of free disk. The iOS runtime is large.
+- Apple's iOS simulator runtime and the Xcode SDK. You download them from Apple. nomac does not ship them. Read the legal note below first.
+- Rust, to build nomac from source. There is no binary release yet.
 
 ## Quick start
 
-1. `scripts/00-create-sandbox-user.sh` : locked-password sandbox user. x86Sim is young, GPL and unaudited.
-2. As that user, extract x86Sim, `source scripts/env.sh`, then `xs x86sim check` and `xs x86sim dev setup`.
-3. Copy `templates/react-native.config.js` into a throwaway copy of your app. Run `xs x86sim dev pod ios install`.
-4. `scripts/10-patch-lipo-shim.sh`. Add the UIScene life cycle to the app: `templates/SceneDelegate.swift` and `templates/uiscene-manifest.plist.fragment`.
-5. `xs x86sim dev build`. The binary records SDK 27.0. No override is needed.
-6. `scripts/30-sign-and-install.sh App.app templates/ent.plist` (edit the plist first).
-7. `scripts/40-simulator-settings.sh`, then `xs x86sim dev metro ./app`.
+1. Install x86Sim 0.11.0 from its [releases page](https://github.com/x86sim/x86sim/releases). Follow its own instructions. We suggest you run it as a separate sandbox user. Script: [scripts/00-create-sandbox-user.sh](scripts/00-create-sandbox-user.sh).
+2. Run `x86sim check`. If it fails with "Apple's simulator parts", run `x86sim dev setup sdk --xip PATH_TO_Xcode.xip`. You download that .xip from Apple.
+3. Create a phone named `work` with x86Sim (see its docs).
+4. Build nomac: `cd nomac && cargo build --release`. Copy `target/release/nomac` onto your PATH.
+5. Run `nomac doctor`. It prints the x86Sim version, the runtime build, the SDK and the next fix.
+6. Run `nomac up`, then `nomac run com.example.App`, then `nomac look`.
 
-Full story, facts table, failure lookup and agent runbook: [docs/WRITEUP.md](docs/WRITEUP.md).
-Patch list: [docs/PATCHES.md](docs/PATCHES.md).
-Blog post: https://stanley-n.com/ios-on-linux/
+Settings come from environment variables: `NOMAC_USER` (default `iossim`, use `-` for none), `NOMAC_X86SIM_DIR`, `NOMAC_PHONE` (default `work`), `NOMAC_DENY`. More detail: [nomac/README.md](nomac/README.md). Errors: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
-## nomac: a CLI for agents
+## Use with your agent
 
-`nomac/` is a small Rust CLI over x86Sim: JSON output, fixed exit codes, `run`, `look`, `do`, `expect`, `shot`, `sdk`. See [nomac/README.md](nomac/README.md) and [nomac/AGENTS.md](nomac/AGENTS.md).
+nomac runs as an MCP server on stdio: `nomac mcp`. It offers 8 tools: status, run, look, do, expect, shot, settle, sdk. These agent clients can start it:
 
-## For agents
+Claude Code:
 
-Plain-text index: https://stanley-n.com/llms.txt. Start with `docs/WRITEUP.md`, section "Runbook for agents".
-Rules: patch only a throwaway copy, never set `CI=1` for Metro, stop processes by PID, drive the UI with snapshots.
+```
+claude mcp add nomac -- nomac mcp
+```
 
-## Notes
+Cursor (`.cursor/mcp.json`) and Gemini CLI (`~/.gemini/settings.json`) use the same JSON:
 
-You supply the iOS SDK from an Xcode download you make yourself. Nothing from Apple is stored here.
-MIT licence.
+```json
+{ "mcpServers": { "nomac": { "command": "nomac", "args": ["mcp"] } } }
+```
+
+Codex (`~/.codex/config.toml`):
+
+```toml
+[mcp_servers.nomac]
+command = "nomac"
+args = ["mcp"]
+```
+
+The agent can also call the CLI directly. Agent instructions: [AGENTS.md](AGENTS.md), [skills/nomac/SKILL.md](skills/nomac/SKILL.md), [llms.txt](llms.txt).
+
+## CLI verbs
+
+Every command prints one JSON object: `{"ok":true,"data":{...},"ms":330}`. Add `--text` for a short human form.
+
+| Verb | What it does |
+|---|---|
+| `up`, `down` | Start or stop the phone. `up` refuses when memory is short. |
+| `status` | Load, memory, device state, app in front. |
+| `doctor` | Check the setup and print the next fix. |
+| `settle` | Wait until the machine is quiet. |
+| `run TARGET` | Install (a `.app` path), launch, bring to front, wait until ready. |
+| `look` | Compact screen: elements, `rev`, `changed`. |
+| `do VERB ARGS` | Tap, long-press, type, fill, drag, scroll, swipe, key, press, open, app, home. |
+| `expect TARGET` | Assert on screen. Exit 1 when false. |
+| `shot [OUT.png]` | Screenshot. Blocked when a name on your deny list shows. |
+| `build DIR` | Patch a throwaway copy, build for the simulator, check the SDK. |
+| `test FLOW` | Run a flow file. Optional `--junit OUT.xml`. |
+| `mcp` | MCP server on stdio. |
+| `sdk PATH` | Show the SDK recorded in a built app. |
+| `x86sim ARGS` | Pass through to x86Sim. |
+
+Exit codes: 0 ok, 1 assertion or action failed, 2 usage, 3 device busy, 4 timeout, 5 setup problem.
+
+## How it works
+
+```
+your agent -> nomac -> x86Sim -> iOS simulator runtime -> your app
+ (CLI or MCP)  (JSON,   (Linux host:       (Apple files
+               exit      Darling, CPU       you download)
+               codes)    translation,
+                         Metal to Vulkan)
+```
+
+nomac runs `x86sim` as a separate program. It sends arguments and reads JSON. It contains no x86Sim code.
+
+## Measured results
+
+Numbers come from one host: a MacBook Pro mid 2015, i7-4770HQ, 15 GiB RAM, CPU drawing. Load was high during some runs. Your results will differ.
+
+| Item | x86Sim 0.8.1 | x86Sim 0.11.0 with AOT image |
+|---|---|---|
+| Boot to home screen | 268 s | 87 s |
+| Phone memory | 4 to 5 GB | 3.3 GB |
+| Tap plus screenshot (median) | 7 s | 0.72 s |
+
+The 0.11.0 time to tap and screenshot includes the start of the CLI. Saved states restore a disk state, not RAM, so a restore is not faster than a boot. Full tables and flow results: [docs/RESULTS.md](docs/RESULTS.md).
+
+## Legal note
+
+nomac does not include any Apple software. You download Apple's files yourself. You are responsible for Apple's terms, including the Xcode and Apple SDKs Agreement. That agreement says Apple's software is authorised for execution only on an Apple-branded product running macOS. Running it on Linux is a conflict with that wording. This project does not claim that your use is allowed. nomac is not affiliated with, endorsed by, or sponsored by Apple. This text is not legal advice. Read [docs/LEGAL.md](docs/LEGAL.md) and get legal advice if you are unsure.
+
+iOS, iPhone and Xcode are trademarks of Apple Inc. They appear here only to describe compatibility.
+
+## Credits
+
+nomac stands on the work of others: x86Sim and its contributors, Darling, dynarmic, metal2vulkan, Mesa lavapipe, rcodesign (apple-platform-rs), xtool, ipsw, the Swift toolchain, CocoaPods and Expo. Details and licences: [NOTICE](NOTICE) and [docs/LICENSES.md](docs/LICENSES.md).
+
+## More
+
+- [docs/WRITEUP.md](docs/WRITEUP.md): the manual build story, facts table and failure lookup (written for x86Sim 0.8.1).
+- [docs/PATCHES.md](docs/PATCHES.md): the patches this project applies.
+- [examples/](examples/): sample apps.
+- [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md).
+- Blog post: https://stanley-n.com/ios-on-linux/
+
+## License
+
+MIT. Copyright (c) 2026 Stanley Sujith Nelavala. See [LICENSE](LICENSE). x86Sim and other parts keep their own licences.
