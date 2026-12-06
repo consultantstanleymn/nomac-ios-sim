@@ -1,0 +1,29 @@
+nomac
+Copyright (c) 2026 Stanley Sujith Nelavala
+Licensed under the MIT License. See LICENSE.
+
+nomac uses x86Sim (https://github.com/x86sim/x86sim). The x86Sim authors and
+contributors wrote the simulator. nomac did not write it.
+
+nomac runs x86Sim as a separate program. It passes arguments and reads JSON
+output. nomac contains no x86Sim code, text or images. x86Sim is licensed
+under GPL-3.0. It is downloaded by the user from its own releases page.
+
+nomac credits these projects. Most run inside x86Sim or its tools:
+  - x86Sim and its contributors
+  - Darling
+  - dynarmic
+  - metal2vulkan
+  - Mesa lavapipe
+  - rcodesign (apple-platform-rs)
+  - xtool
+  - ipsw
+  - Swift toolchain
+  - CocoaPods
+  - Expo
+
+Each project keeps its own licence. See docs/LICENSES.md.
+
+nomac contains no Apple software. iOS, iPhone, Xcode and macOS are trademarks
+of Apple Inc. nomac is not affiliated with, endorsed by, or sponsored by
+Apple. See docs/LEGAL.md.
