@@ -40,6 +40,35 @@ rm -rf -- "${inbox:?}/$name"
 tar -x -f - -C "$inbox" --no-same-owner
 [ -d "$inbox/$name" ]"#;
 
+/// The places of the x86Sim VERSION file: in the extracted install, then next to the target of
+/// the `~/.local/share/x86sim/cli` link. That link can point to a folder or to a file.
+pub fn version_files(dir: &str, home: &str) -> Vec<PathBuf> {
+    let mut v = vec![
+        Path::new(dir).join("usr/share/x86sim/VERSION"),
+        Path::new(dir).join("VERSION"),
+    ];
+    if let Ok(c) = std::fs::canonicalize(Path::new(home).join(".local/share/x86sim/cli")) {
+        let base = if c.is_file() {
+            c.parent().map(|p| p.to_path_buf())
+        } else {
+            Some(c)
+        };
+        if let Some(b) = base {
+            if let Some(up) = b.parent() {
+                v.push(up.join("VERSION"));
+            }
+            v.push(b.join("VERSION"));
+        }
+    }
+    v
+}
+
+/// `version_files` for the sandbox user, as a fixed script ($1 install folder, $2 home).
+const VERSION_SCRIPT: &str = r#"c=$(readlink -f -- "$2/.local/share/x86sim/cli" 2>/dev/null)
+[ -n "$c" ] && [ -f "$c" ] && c=$(dirname -- "$c")
+up=""; [ -n "$c" ] && up="$(dirname -- "$c")/VERSION" && c="$c/VERSION"
+for f in "$1/usr/share/x86sim/VERSION" "$1/VERSION" "$up" "$c"; do [ -n "$f" ] && [ -f "$f" ] && [ -r "$f" ] && head -n 1 "$f" && exit 0; done; exit 1"#;
+
 /// Check that `src` is an `.app` directory that the user who runs nomac can read.
 /// Returns its canonical path and its file name.
 pub fn check_app_dir(src: &str) -> Result<(PathBuf, String), Fail> {
@@ -350,19 +379,22 @@ impl Runner {
     }
 
     fn read_version(&self) -> Option<String> {
-        if self.fake.is_some() {
-            let o = self.x86sim(&["version"], 20).ok()?;
-            return if o.code == 0 {
-                parse_version(&o.stdout)
-            } else {
-                None
-            };
-        }
-        let script = r#"for f in "$1/usr/share/x86sim/VERSION" "$1/VERSION" "$2/.local/share/x86sim/cli/../VERSION"; do [ -r "$f" ] && head -n 1 "$f" && exit 0; done; exit 1"#;
-        if let Ok(o) = self.shell(script, &[&self.dir, &self.home], 20) {
-            if o.code == 0 {
-                if let Some(v) = parse_version(&o.stdout) {
+        if self.user.is_none() {
+            // Same user: read the files here. The fake (NOMAC_FAKE) takes this path too.
+            for f in version_files(&self.dir, &self.home) {
+                if let Some(v) = std::fs::read_to_string(&f)
+                    .ok()
+                    .and_then(|t| parse_version(t.lines().next().unwrap_or("")))
+                {
                     return Some(v);
+                }
+            }
+        } else if self.fake.is_none() {
+            if let Ok(o) = self.shell(VERSION_SCRIPT, &[&self.dir, &self.home], 20) {
+                if o.code == 0 {
+                    if let Some(v) = parse_version(&o.stdout) {
+                        return Some(v);
+                    }
                 }
             }
         }

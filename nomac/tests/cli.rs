@@ -588,3 +588,50 @@ fn trace_hides_typed_text_and_is_private() {
     let mode = std::fs::metadata(&f).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode, 0o600);
 }
+
+fn doctor_version(home: &std::path::Path, envs: &[(&str, &str)]) -> Value {
+    let mut e = vec![("HOME", home.to_str().unwrap()), ("FAKE_NEW", "1")];
+    e.extend_from_slice(envs);
+    let (_, v) = nomac(&["doctor"], &e);
+    v["data"]["x86sim"]["version"].clone()
+}
+
+#[test]
+fn version_comes_from_the_version_file() {
+    // No FAKE_VERSION: the fake has no `version` command, as on 0.11.0.
+    let d = scratch("verfile");
+    assert_eq!(doctor_version(&d, &[]), Value::Null);
+    // 1. In the extracted install.
+    let inst = d.join("inst");
+    std::fs::create_dir_all(inst.join("usr/share/x86sim")).unwrap();
+    std::fs::write(inst.join("usr/share/x86sim/VERSION"), "0.11.0\n").unwrap();
+    assert_eq!(
+        doctor_version(&d, &[("NOMAC_X86SIM_DIR", inst.to_str().unwrap())]),
+        "0.11.0"
+    );
+    // 2. The cli link points to a folder.
+    let share = d.join(".local/share/x86sim");
+    std::fs::create_dir_all(share.join("app/0.12.0/cli")).unwrap();
+    std::fs::write(share.join("app/0.12.0/VERSION"), "0.12.0\n").unwrap();
+    std::os::unix::fs::symlink(share.join("app/0.12.0/cli"), share.join("cli")).unwrap();
+    assert_eq!(doctor_version(&d, &[]), "0.12.0");
+    // 3. The cli link points to a file.
+    std::fs::remove_file(share.join("cli")).unwrap();
+    std::fs::create_dir_all(share.join("app/0.13.0/bin")).unwrap();
+    std::fs::write(share.join("app/0.13.0/bin/x86sim"), "#!/bin/sh\n").unwrap();
+    std::fs::write(share.join("app/0.13.0/VERSION"), "0.13.0\n").unwrap();
+    std::os::unix::fs::symlink(share.join("app/0.13.0/bin/x86sim"), share.join("cli")).unwrap();
+    assert_eq!(doctor_version(&d, &[]), "0.13.0");
+}
+
+#[test]
+fn build_patches_lists_the_registry() {
+    let (code, v) = nomac(&["build", "--patches"], &[]);
+    assert_eq!(code, 0, "{}", v);
+    let p = v["data"]["patches"].as_array().unwrap();
+    assert!(p
+        .iter()
+        .any(|x| x["id"] == "ld-host" && x["status"] == "live"));
+    assert!(p.iter().any(|x| x["status"] == "obsolete"));
+    assert_eq!(v["data"]["tested_on"], "0.11.0");
+}
