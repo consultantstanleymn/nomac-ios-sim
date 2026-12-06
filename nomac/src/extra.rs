@@ -109,21 +109,68 @@ fn tools() -> Value {
         {"name": "nomac_look", "description": "Compact screen: elements with ref, role, label, value and tap point; rev and changed.", "inputSchema": s(json!({"all": {"type": "boolean"}, "limit": {"type": "integer"}}), vec![])},
         {"name": "nomac_do", "description": "Act on the screen. Command example: tap \"Sign in\" or fill Email=a@b.c --submit. Verbs: tap, long-press, type, fill, drag, scroll, swipe, key, press, open, app, home.", "inputSchema": s(json!({"command": {"type": "string"}, "verify": {"type": "boolean"}}), vec!["command"])},
         {"name": "nomac_expect", "description": "Assert something is on screen. Fails with an assert error when not.", "inputSchema": s(json!({"target": {"type": "string"}, "timeout": {"type": "integer"}}), vec!["target"])},
-        {"name": "nomac_shot", "description": "Save a clean screenshot. Blocked when a denied name is on screen. Returns the file path.", "inputSchema": s(json!({"path": {"type": "string"}}), vec![])},
+        {"name": "nomac_shot", "description": "Save a clean screenshot. Blocked when a denied name is in the accessibility text. path: a .png name inside the working directory or ~/.cache/nomac/shots. Returns the file path.", "inputSchema": s(json!({"path": {"type": "string"}}), vec![])},
         {"name": "nomac_settle", "description": "Wait until machine load is low. Use after a timeout.", "inputSchema": s(json!({"timeout": {"type": "integer"}}), vec![])},
         {"name": "nomac_sdk", "description": "SDK and minimum OS recorded in a built binary or .app.", "inputSchema": s(json!({"path": {"type": "string"}}), vec!["path"])},
         {"name": "nomac_device", "description": "Device services. Action examples: open sample://detail/7, location 37.33,-122.03, privacy grant location com.example.App, appearance dark, locale fr-CA, keychain-reset.", "inputSchema": s(json!({"action": {"type": "string"}}), vec!["action"])}
     ])
 }
 
-fn argv(name: &str, a: &Value) -> Option<Vec<String>> {
+/// The folder where MCP clients may also save screenshots: `~/.cache/nomac/shots`.
+pub fn shots_dir() -> std::path::PathBuf {
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".into());
+    std::path::Path::new(&home).join(".cache/nomac/shots")
+}
+
+/// An MCP screenshot path must end in `.png`, have no `..`, and be inside the working
+/// directory or `~/.cache/nomac/shots`. Symbolic links that lead out are refused.
+pub fn check_shot_path(p: &str) -> Result<(), String> {
+    use std::path::{Component, Path};
+    let path = Path::new(p);
+    if !p.ends_with(".png") || p.starts_with('-') {
+        return Err(format!("path must be a .png file name: {}", p));
+    }
+    if path.components().any(|c| c == Component::ParentDir) {
+        return Err(format!("path cannot contain '..': {}", p));
+    }
+    let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+    let full = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        cwd.join(path)
+    };
+    let shots = shots_dir();
+    if full.starts_with(&shots) {
+        let _ = std::fs::create_dir_all(&shots);
+    }
+    let parent = full
+        .parent()
+        .and_then(|d| std::fs::canonicalize(d).ok())
+        .ok_or_else(|| format!("the folder of {} does not exist", p))?;
+    if std::fs::symlink_metadata(&full).is_ok_and(|m| m.file_type().is_symlink()) {
+        return Err(format!("path is a symbolic link: {}", p));
+    }
+    let inside = |root: &Path| std::fs::canonicalize(root).is_ok_and(|r| parent.starts_with(r));
+    if inside(&cwd) || inside(&shots) {
+        Ok(())
+    } else {
+        Err(format!(
+            "path must be inside the working directory or {}: {}",
+            shots.display(),
+            p
+        ))
+    }
+}
+
+fn argv(name: &str, a: &Value) -> Result<Vec<String>, String> {
+    let missing = || "missing argument".to_string();
     let st = |k: &str| a.get(k).and_then(|v| v.as_str()).map(|s| s.to_string());
     let nu = |k: &str| a.get(k).and_then(|v| v.as_u64()).map(|n| n.to_string());
     let mut v: Vec<String> = vec![];
     match name {
         "nomac_status" => v.push("status".into()),
         "nomac_run" => {
-            v.extend(["run".into(), st("target")?]);
+            v.extend(["run".into(), st("target").ok_or_else(missing)?]);
             if let Some(b) = st("bundle") {
                 v.extend(["--bundle".into(), b]);
             }
@@ -141,13 +188,13 @@ fn argv(name: &str, a: &Value) -> Option<Vec<String>> {
             }
         }
         "nomac_do" => {
-            v.extend(["do".into(), st("command")?]);
+            v.extend(["do".into(), st("command").ok_or_else(missing)?]);
             if a.get("verify").and_then(|x| x.as_bool()) == Some(true) {
                 v.push("--verify".into());
             }
         }
         "nomac_expect" => {
-            v.extend(["expect".into(), st("target")?]);
+            v.extend(["expect".into(), st("target").ok_or_else(missing)?]);
             if let Some(t) = nu("timeout") {
                 v.extend(["--timeout".into(), t]);
             }
@@ -155,6 +202,7 @@ fn argv(name: &str, a: &Value) -> Option<Vec<String>> {
         "nomac_shot" => {
             v.push("shot".into());
             if let Some(p) = st("path") {
+                check_shot_path(&p)?;
                 v.push(p);
             }
         }
@@ -164,14 +212,14 @@ fn argv(name: &str, a: &Value) -> Option<Vec<String>> {
                 v.extend(["--timeout".into(), t]);
             }
         }
-        "nomac_sdk" => v.extend(["sdk".into(), st("path")?]),
+        "nomac_sdk" => v.extend(["sdk".into(), st("path").ok_or_else(missing)?]),
         "nomac_device" => {
             v.push("device".into());
-            v.extend(split_words(&st("action")?));
+            v.extend(split_words(&st("action").ok_or_else(missing)?));
         }
-        _ => return None,
+        _ => return Err("unknown tool".into()),
     }
-    Some(v)
+    Ok(v)
 }
 
 /// Minimal MCP server over stdio (JSON lines).
@@ -194,14 +242,14 @@ pub fn cmd_mcp() -> ! {
                 let name = req["params"]["name"].as_str().unwrap_or("");
                 let a = req["params"]["arguments"].clone();
                 match argv(name, &a) {
-                    Some(av) => {
+                    Ok(av) => {
                         let (code, v, _) = self_run(&av);
                         Some(
                             json!({"content": [{"type": "text", "text": v.to_string()}], "isError": code != 0}),
                         )
                     }
-                    None => Some(
-                        json!({"content": [{"type": "text", "text": "unknown tool or missing argument"}], "isError": true}),
+                    Err(why) => Some(
+                        json!({"content": [{"type": "text", "text": json!({"ok": false, "error": {"code": "usage", "message": why}}).to_string()}], "isError": true}),
                     ),
                 }
             }

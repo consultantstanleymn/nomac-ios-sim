@@ -546,3 +546,30 @@ fn mcp_device_rejects_a_bad_action() {
     }
     assert_eq!(r[2]["result"]["isError"], false, "{}", r[2]);
 }
+
+#[test]
+fn mcp_shot_path_must_be_a_png_inside_the_work_dir() {
+    let r = mcp(
+        &[
+            r#"{"name":"nomac_shot","arguments":{"path":"/etc/cron.d/x.png"}}"#,
+            r#"{"name":"nomac_shot","arguments":{"path":"../x.png"}}"#,
+            r#"{"name":"nomac_shot","arguments":{"path":"x.txt"}}"#,
+            r#"{"name":"nomac_shot","arguments":{"path":"-x.png"}}"#,
+        ],
+        &[],
+    );
+    for x in &r {
+        assert_eq!(x["result"]["isError"], true, "{}", x);
+        let t = x["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(t.contains("\"usage\""), "{}", t);
+    }
+    let d = scratch("mcpshot");
+    let p = d.join(".cache/nomac/shots/ok.png");
+    let call = format!(
+        r#"{{"name":"nomac_shot","arguments":{{"path":"{}"}}}}"#,
+        p.display()
+    );
+    let r = mcp(&[&call], &[("HOME", d.to_str().unwrap())]);
+    assert_eq!(r[0]["result"]["isError"], false, "{}", r[0]);
+    assert!(p.exists());
+}
