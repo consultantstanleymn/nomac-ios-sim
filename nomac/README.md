@@ -69,7 +69,7 @@ Run it again with `nomac test examples/sdk27-sample.flow --junit out.xml`. The l
 ## Flow files and MCP
 
     nomac test login.flow --junit out.xml   # one nomac command per line, stops at the first failure
-    nomac mcp                               # MCP server on stdio, 8 tools (same code as the CLI)
+    nomac mcp                               # MCP server on stdio, 9 tools (same code as the CLI)
 
 Add to Claude Code: `claude mcp add nomac -- nomac mcp`.
 

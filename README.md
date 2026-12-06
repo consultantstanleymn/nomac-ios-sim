@@ -38,7 +38,7 @@ Settings come from environment variables: `NOMAC_USER` (default `iossim`, use `-
 
 ## Use with your agent
 
-nomac runs as an MCP server on stdio: `nomac mcp`. It offers 8 tools: status, run, look, do, expect, shot, settle, sdk. These agent clients can start it:
+nomac runs as an MCP server on stdio: `nomac mcp`. It offers 9 tools: status, run, look, do, expect, shot, settle, sdk, device. These agent clients can start it:
 
 Claude Code:
 
