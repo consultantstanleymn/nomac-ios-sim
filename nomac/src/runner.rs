@@ -125,7 +125,7 @@ impl Runner {
             return self.finish(c);
         }
         let script = format!(
-            "export X86SIM_DARLING_MODE=userns HOME='{h}' EXPO_USE_PRECOMPILED_MODULES=0; cd '{d}' && exec ./AppRun x86sim --phone '{p}' \"$@\"",
+            "export X86SIM_DARLING_MODE=userns HOME='{h}'; cd '{d}' && exec ./AppRun x86sim --phone '{p}' \"$@\"",
             h = self.home, d = self.dir, p = self.phone
         );
         self.finish(self.wrap(secs, &script, args))

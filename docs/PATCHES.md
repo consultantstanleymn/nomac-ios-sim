@@ -1,18 +1,48 @@
 # Patches and why
 
-Keep every patch in a throwaway copy of the app and save a `.orig` first. Do not commit these to the real app.
+Status of every build patch on x86Sim 0.11.0. Retested on 2026-12-06 with `examples/swiftui-sample` and
+`examples/expo-sample` (Expo SDK 58.1.1, React Native 0.88.1, Swift 6.4.2, iPhoneSimulator 27.0 SDK).
+Each patch was first tested without the old workaround. Build logs: see "Evidence" (log names from the W1-C run).
 
-| Problem | Patch |
+`nomac build` applies only the patches marked LIVE. It works in a throwaway copy of the app and keeps a `.orig`
+file for each file it changes. `nomac build --patches` prints the same list.
+
+Status words:
+
+- LIVE: still needed on 0.11.0. `nomac build` applies it.
+- OBSOLETE: the build works without it on 0.11.0. Not applied.
+- NOT RETESTED: not built today. The old status stays.
+
+| # | Patch | Why | Status on 0.11.0 | Evidence | Upstream | Remove when |
+|---|---|---|---|---|---|---|
+| 1 | `EXPO_USE_PRECOMPILED_MODULES=0` | CocoaPods could not read the plists of Expo's precompiled xcframeworks | OBSOLETE | `pod install` and the full build pass without it (expo-build1, expo-build7) | none (fixed in x86Sim: GNU tar `--wildcards`) | removed from nomac on 2026-12-06 |
+| 2 | expo-modules-jsi `create-stub-xcframework.sh` called plain `clang` | the stub dylib failed on Linux | OBSOLETE | Expo now calls `xcrun --sdk macosx clang`; x86Sim's `xcrun` shim runs it (expo-build1) | none (fixed in Expo) | removed |
+| 3 | x86Sim `xcbuild.py` passed `-Xlinker -install_name` to the SwiftPM manifest link | Python xcbuild | OBSOLETE | xcbuild is Rust in 0.11.0; no `install_name` error in any build | none | removed |
+| 4 | `ld-host`: Linux host links reach ld64.lld | SwiftPM links `Package.swift` manifests for Linux. clang finds x86Sim's `ld` shim, which always runs ld64.lld: `ld64.lld: error: unknown argument '--hash-style=gnu'`, `ld64.lld: error: must specify -arch` | LIVE | fails in expo-build1 and expo-build2 (`[CP-User] Build ExpoModulesJSI xcframework`); passes in expo-build3 with the wrapper | draft UN-1 (x86Sim, plan U1) | x86Sim's `tool ld` sends GNU-style calls to the host linker |
+| 5 | react-native-screens imports `"RCTAssert.h"` | header not found on non-Xcode builds | OBSOLETE | react-native-screens 4.30.1 compiles without a change (expo-build3) | none | removed |
+| 6 | Expo macro tool is a macOS Mach-O (`Exec format error`) | the Swift macro tool could not run on Linux | OBSOLETE | x86Sim uses `@expo/modules-macros-linux-x64`; no `Exec format error` | none | removed |
+| 7 | react-native-skia `SkiaWebGPUView.mm` import path | header import | NOT RETESTED | Skia is not in the samples | none | retest on a scratch copy with Skia |
+| 8 | `mlkit-exclude`: ML Kit pods excluded | ld64.lld crashes when it links Google ML Kit objects | LIVE (when the app uses `@react-native-ml-kit/*`) | not rebuilt today (out of scope); crash recorded on 0.8.1 | LLVM issue 243558 is a candidate cause (not confirmed) | ld64.lld links ML Kit |
+| 9 | `lipo-path`: no `llvm-lipo` on PATH | x86Sim's `lipo` shim runs `llvm-lipo` by name: `llvm-lipo: No such file or directory (os error 2)`, then `script phase '[CP] Embed Pods Frameworks' of ExpoSample failed (exit 127)` | LIVE (hosts without LLVM) | fails in expo-build6; passes in expo-build7 | plan U2 (x86Sim), not drafted yet | x86Sim's `tool lipo` uses the SDK toolset `lipo` |
+| 10 | `LINK_SDK_VERSION_OVERRIDE=26.4` | old SDK 26 workaround for the UIScene trap | OBSOLETE | replaced by the UIScene patch on 2026-12-03 | none | removed (`scripts/20-patch-ld64-sdk-override.sh` deleted) |
+| 11 | Reanimated FadeIn `settled=true` | delayed fades did not settle | NOT RETESTED (app side) | the samples have no delayed `entering` animation | none | not a build patch |
+| 12 | `entitlements`: sign with an entitlements file | keychain calls fail: `Keychain error -34018` (SwiftUI), `A required entitlement is not present.` (expo-secure-store) | LIVE (on request: `nomac build --entitlements FILE`) | F6 fails without it, passes with `Sample.entitlements` (SwiftUI); Expo keychain screen saves and reads with `simulator.entitlements` | draft UN-4 (x86Sim, plan U4) | `x86sim dev build` signs simulator builds with entitlements |
+| 13 | `ui reduce_motion`, `reduce_transparency` | stable screenshots | KEEP as a test default | settings, not a build patch | none | none |
+| new | `uiscene`: SceneDelegate and scene manifest | iOS 27 refuses to launch an app built with the 27 SDK without the UIScene life cycle | LIVE only when missing | Expo SDK 58 templates have `SceneDelegate.swift` (`ExpoAppSceneDelegate`) and `UISceneDelegateClassName`, so nomac skips it. The old check missed this and added a second `SceneDelegate` (`error: invalid redeclaration of 'SceneDelegate'`, expo-build5); fixed | none | all supported Expo templates have a scene delegate |
+| new | `dev-launcher-sdk-gate` | expo-dev-launcher 58.1.0 gates the iOS 27.1 API `axisBehavior` with `compiler(>=6.4)`, which also matches the 27.0 SDK: `error: cannot find 'axisBehavior' in scope` | LIVE (when the file matches) | fails in expo-build3; passes after the patch | draft UN-2 (Expo) | Expo uses `canImport(SwiftUICore, _version: 8.0.85)` |
+| new | `expo-scan-timeout` | expo-modules-autolinking 58.1.0 stops the `@ExpoModule` scan after 5000 ms: `` `ExpoModulesMacros scan-modules` timed out after 5000 ms ``, then `script phase '[Expo] Configure project' of ExpoSample failed (exit 1)` | LIVE (when the file matches) | warning in expo-build1, failure in expo-build4; no failure after the limit is 120 s | draft UN-5 (Expo) | Expo makes the limit configurable or larger |
+
+## Where each LIVE patch lives
+
+| Patch | What `nomac build` changes |
 |---|---|
-| CocoaPods cannot read Expo SDK 57 precompiled xcframework plists | `EXPO_USE_PRECOMPILED_MODULES=0` |
-| `expo-modules-jsi` `create-stub-xcframework.sh` calls plain clang | copy an arm64 dylib instead |
-| x86Sim `xcbuild.py` passes `-Xlinker -install_name`, which SwiftPM also applies to the host manifest link | pass it as `-Xswiftc -Xlinker` |
-| The `ld` shim sends every call to ld64.lld, which breaks Linux host links | send GNU-style calls to `/usr/bin/ld.bfd` |
-| react-native-screens imports `"RCTAssert.h"` | `<React/RCTAssert.h>` |
-| Skia `SkiaWebGPUView.mm` header import | fix the import path |
-| Expo Swift macro tool is a macOS Mach-O binary (exec format error) | build `ExpoModulesMacros-tool` for Linux from source (swift-syntax 602) |
-| ld64.lld segfault on ML Kit | `templates/react-native.config.js`, then pod install |
-| `llvm-lipo: not found`, exit 127 | `scripts/10-patch-lipo-shim.sh` |
-| SIGTRAP "UIScene life cycle is required" (iOS 27 and SDK 27) | Real fix: add a `UIWindowSceneDelegate` and `UIApplicationSceneManifest` (`templates/SceneDelegate.swift`, `templates/uiscene-manifest.plist.fragment`). The old workaround, `scripts/20-patch-ld64-sdk-override.sh` with `LINK_SDK_VERSION_OVERRIDE=26.4`, is no longer needed. |
-| Keychain "required entitlement is not present" | `scripts/30-sign-and-install.sh` |
-| Blank cards, hidden message bar | `scripts/40-simulator-settings.sh`; also make delayed Reanimated fades settle in the sandbox copy |
+| ld-host | writes an `ld` wrapper next to the Swift toolchain's `clang` (`~/.local/share/x86sim-dev/toolchains/*/usr/bin/ld`, marker `nomac:ld-host`). x86Sim writes its PATH shims again at the start of every `dev build`, so a patch in the shim does not last |
+| lipo-path | links `~/.swiftpm/swift-sdks/darwin.artifactbundle/toolset/bin/lipo` as `llvm-lipo` in the same toolchain directory, only when the host has no `llvm-lipo` |
+| uiscene | `ios/*/AppDelegate.swift` and `ios/*/Info.plist` of the copy, only when no scene delegate exists |
+| dev-launcher-sdk-gate | `node_modules/expo-dev-launcher/ios/SwiftUI/Navigation/DevLauncherToolbar.swift` of the copy |
+| expo-scan-timeout | `node_modules/expo-modules-autolinking/build/platforms/apple/moduleScanner.js` of the copy |
+| mlkit-exclude | writes `react-native.config.js` in the copy when the app uses `@react-native-ml-kit/*` |
+| entitlements | signs the built `.app` with `rcodesign --entitlements-xml-file FILE` |
+
+To undo the two toolchain changes: delete the `ld` file that has the `nomac:ld-host` marker and the `llvm-lipo`
+link. NOT VERIFIED: whether `x86sim dev setup repair` removes them. `nomac build` adds them again when they are missing.
