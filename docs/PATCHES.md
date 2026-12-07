@@ -38,10 +38,10 @@ On 2026-12-07 the x86Sim maintainer closed five of our reports as completed. The
 
 | Report | What | Fix |
 |---|---|---|
-| [x86sim#213](https://github.com/x86sim/x86sim/issues/213) | `fill` on a SwiftUI text field | PR #222 |
-| [x86sim#214](https://github.com/x86sim/x86sim/issues/214) | simulator builds need Xcode's simulated entitlements | PR #219: builds are signed ad hoc with them |
-| [x86sim#215](https://github.com/x86sim/x86sim/issues/215) | build report | closed as completed |
-| [x86sim#217](https://github.com/x86sim/x86sim/issues/217) | read-only ML Kit resources break `xcbuild` | PR #219: read-only resources copy, and a failed step says what failed |
+| [x86sim#213](https://github.com/x86sim/x86sim/issues/213) | `fill` refused a SwiftUI text field | PR #222 |
+| [x86sim#214](https://github.com/x86sim/x86sim/issues/214) | simulator builds had no entitlements (keychain error -34018) | PR #219: builds are signed ad hoc with them |
+| [x86sim#215](https://github.com/x86sim/x86sim/issues/215) | the `ld` shim sent Linux host links (Swift package manifests) to ld64.lld | closed as completed (PR #219 is the one that references it) |
+| [x86sim#217](https://github.com/x86sim/x86sim/issues/217) | the resources step failed on read-only ML Kit files (mode 0555) | PR #219: read-only resources copy, and a failed step says what failed |
 | [x86sim#218](https://github.com/x86sim/x86sim/issues/218) | a launch lost to the SpringBoard restart after `locale` | PR #221: `locale` waits for the restart and retries a lost launch |
 
 Still open: [x86sim#216](https://github.com/x86sim/x86sim/issues/216), the missing `SQRSHL` instruction (ML Kit still stops the app).
