@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.3 (2026-12-06)
 
-- `nomac run` starts the app again when it is not running 30 s after the first front request. A language change restarts SpringBoard and kills the app, and one lost launch request left `run` waiting for 300 s (1 hang in 30 relaunches, measured).
+- `nomac run` starts the app again when it is not running 30 s after the first front request. A language change restarts SpringBoard and kills the app, and one lost launch request left `run` waiting for 300 s (1 hang in 30 relaunches, measured). Tested: 16 more relaunches after language changes, all passed. The lost-launch case did not come up again, so the new relaunch step is covered by a unit test only.
 - `nomac device locale` now says that the language change restarts SpringBoard and that the next `run` takes about 50 s.
 
 ## 0.2.2 (2026-12-06)
