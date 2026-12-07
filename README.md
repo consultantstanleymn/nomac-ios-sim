@@ -12,7 +12,7 @@ nomac is a command-line and MCP layer. It lets coding agents build, run and test
 |---|---|
 | Start a phone, launch an app, tap, type, scroll | No camera |
 | Read the screen as a short list of elements | No microphone by default |
-| Assert text on screen, take a screenshot | Google ML Kit only with `build --mlkit link` (x86Sim 0.12.0 or newer) |
+| Assert text on screen, take a screenshot | Google ML Kit needs x86Sim 0.12.0 or newer (`build` links it by default there; `--mlkit exclude` leaves it out) |
 | Build an Expo, React Native or SwiftUI app for the simulator | Slow: the CPU draws the screen |
 | Run a flow file and write a JUnit report | One phone at a time on 15 GiB of RAM |
 | Serve the same actions as an MCP server | You must download Apple's runtime and SDK yourself |
@@ -77,7 +77,7 @@ Every command prints one JSON object: `{"ok":true,"data":{...},"ms":330}`. Add `
 | `do VERB ARGS` | Verbs: tap, long-press, type, fill, drag, scroll, scroll-to, swipe, set-value, key, press, open, app, home, lock, openurl, terminate. Flags: `--verify`, `--unsafe`, `--timeout S`. |
 | `expect TARGET` | Assert on screen. Exit 1 when false. |
 | `shot [OUT.png]` | Screenshot. Blocked when a name on your deny list is in the accessibility text (not the pixels). |
-| `build DIR` | Patch a throwaway copy, build for the simulator, check the SDK. Flags: `--entitlements F`, `--mlkit link` (link Google ML Kit; its model code runs on x86Sim 0.12.0 or newer), `--timeout S`. `build --patches` lists the patches. |
+| `build DIR` | Patch a throwaway copy, build for the simulator, check the SDK. Flags: `--entitlements F`, `--mlkit link|exclude` (Google ML Kit: linked by default on x86Sim 0.12.0 or newer, excluded on older versions), `--timeout S`. `build --patches` lists the patches. |
 | `device ACTION` | Deep link, location, permissions, appearance, locale, keychain reset. |
 | `test FLOW` | Run a flow file. Optional `--junit OUT.xml`. |
 | `mcp` | MCP server on stdio. |

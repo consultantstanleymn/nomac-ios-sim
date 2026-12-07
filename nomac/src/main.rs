@@ -23,7 +23,7 @@ usage: nomac [--text] <command> [args]
   expect TARGET [--timeout S] [--contains T] ...   assert on screen (exit 1 when false)
   shot [OUT.png] [--raw] [--allow-private]   clean screenshot; blocked if a denied name is in the
                               accessibility text (not pixels), checked before and after the picture
-  build DIR [--entitlements F] [--timeout S]  patch, build for the simulator, check SDK 27
+  build DIR [--entitlements F] [--mlkit link|exclude] [--timeout S]  patch, build for the simulator, check SDK 27
   build --patches             list the patches, their status and why
   test FLOW [--junit OUT.xml] run a flow file (one nomac command per line), stop at the first failure
   mcp                         MCP server on stdio (tools: status, run, look, do, expect, shot, settle, sdk, device)

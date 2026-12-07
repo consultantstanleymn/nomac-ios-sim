@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0 (2026-12-07)
+
+- `nomac build` now links Google ML Kit by default on x86Sim 0.12.0 and newer, when the app uses `@react-native-ml-kit/*`. Before, ML Kit was left out unless you passed `--mlkit link`. Use `--mlkit exclude` to leave it out. x86Sim 0.11.0 and older still exclude it by default, because the app aborts on the first ML Kit call there. The linker flag `-no_objc_relative_method_lists` is still added.
+
 ## 0.3.1 (2026-12-07)
 
 - The keychain hint no longer says Expo needs `--entitlements` on x86Sim 0.12.0: the Expo sample (expo-secure-store) saves and reads without a file (1 run).

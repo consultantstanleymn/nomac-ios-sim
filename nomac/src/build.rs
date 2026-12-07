@@ -144,7 +144,7 @@ pub const PATCHES: &[Patch] = &[
     Patch { id: "dev-launcher-sdk-gate", status: "live-if-matching", why: "expo-dev-launcher 58.1 gates the iOS 27.1 API axisBehavior with compiler(>=6.4), which also matches the 27.0 SDK; use the canImport(SwiftUICore, _version: 8.0.85) gate that @expo/ui uses" },
     Patch { id: "expo-scan-timeout", status: "live-if-matching", why: "expo-modules-autolinking 58.1 stops the @ExpoModule scan after 5000 ms; on a slow host the scan takes longer and the [Expo] Configure project phase fails; raise the limit to 120 s" },
     Patch { id: "uiscene", status: "live-if-missing", why: "iOS 27 needs the UIScene life cycle; Expo SDK 58 templates have a SceneDelegate, older ones do not" },
-    Patch { id: "mlkit-exclude", status: "live-if-used", why: "ld64.lld crashes on Google ML Kit objects (no MH_SUBSECTIONS_VIA_SYMBOLS); the pods are excluded by default. x86Sim 0.12.0 runs ML Kit model code (0.11.0 aborts on the NEON SQRSHL instruction). `nomac build --mlkit link` links them with -no_objc_relative_method_lists instead" },
+    Patch { id: "mlkit-exclude", status: "live-if-used", why: "ld64.lld crashes on Google ML Kit objects (no MH_SUBSECTIONS_VIA_SYMBOLS); x86Sim 0.12.0 and newer link them by default with -no_objc_relative_method_lists (their JIT runs the model code); older versions exclude them, because 0.11.0 aborts on the NEON SQRSHL instruction. `--mlkit exclude` and `--mlkit link` override the default" },
     Patch { id: "lipo-path", status: "live", why: "the x86Sim lipo shim runs llvm-lipo from PATH; without LLVM on the host the [CP] Embed Pods Frameworks phase fails (exit 127); link the Darwin SDK toolset lipo as llvm-lipo" },
     Patch { id: "entitlements", status: "on-request", why: "--entitlements FILE signs the app with that file (rcodesign)" },
     Patch { id: "expo-precompiled-env", status: "obsolete", why: "EXPO_USE_PRECOMPILED_MODULES=0 is not needed: pod install works on 0.11.0" },
@@ -248,6 +248,21 @@ fn dev_build(r: &Runner, dir: &str, secs: u64) -> Result<String, Fail> {
     Ok(app)
 }
 
+/// Link Google ML Kit into the build? `--mlkit link` or `--mlkit exclude` decide. Without the flag
+/// x86Sim 0.12.0 and newer link it (its JIT runs the model code); older versions exclude it,
+/// because the app aborts on the first ML Kit call there.
+pub fn mlkit_mode(arg: Option<&str>, version: Option<&str>) -> Result<bool, Fail> {
+    match arg {
+        None => Ok(crate::ver::has_0_12_fixes(version)),
+        Some("exclude") => Ok(false),
+        Some("link") => Ok(true),
+        Some(other) => Err(Fail::usage(format!(
+            "--mlkit takes exclude or link, not '{}'",
+            other
+        ))),
+    }
+}
+
 pub fn cmd_build(r: &Runner, args: &mut Vec<String>) -> R {
     if args.iter().any(|a| a == "--patches") {
         let list: Vec<Value> = PATCHES
@@ -257,16 +272,8 @@ pub fn cmd_build(r: &Runner, args: &mut Vec<String>) -> R {
         return Ok(json!({"patches": list, "tested_on": crate::ver::TESTED_X86SIM}));
     }
     let ent = take_val(args, "--entitlements");
-    let mlkit_link = match take_val(args, "--mlkit").as_deref() {
-        None | Some("exclude") => false,
-        Some("link") => true,
-        Some(other) => {
-            return Err(Fail::usage(format!(
-                "--mlkit takes exclude or link, not '{}'",
-                other
-            )))
-        }
-    };
+    let mlkit_arg = take_val(args, "--mlkit");
+    let mlkit_link = mlkit_mode(mlkit_arg.as_deref(), r.version().as_deref())?;
     let secs: u64 = take_val(args, "--timeout")
         .and_then(|v| v.parse().ok())
         .unwrap_or(3600);
@@ -422,7 +429,7 @@ pub fn cmd_build(r: &Runner, args: &mut Vec<String>) -> R {
                 if o.code != 0 {
                     return Err(Fail::new("patch", 1, "could not write react-native.config.js"));
                 }
-                steps.push(step("mlkit-exclude", "ok", "ML Kit pods excluded (they crash the Linux linker; the simulator has no camera)"));
+                steps.push(step("mlkit-exclude", "ok", "ML Kit pods excluded (--mlkit exclude, or x86Sim older than 0.12.0, where the app aborts on the first ML Kit call)"));
                 let has_ios = r.shell("test -d \"$1/ios/Pods\" && echo y || echo n", &[&dir], 20)?.stdout.trim() == "y";
                 if has_ios {
                     let o = r.x86sim(&["dev", "pod", &format!("{}/ios", dir), "install"], secs)?;
@@ -484,6 +491,16 @@ O=$(ls "$HOME"/.local/share/x86sim-dev/toolchains/*/usr/bin/llvm-objdump 2>/dev/
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mlkit_links_by_default_on_0_12_only() {
+        assert!(mlkit_mode(None, Some("0.12.0")).unwrap());
+        assert!(!mlkit_mode(None, Some("0.11.0")).unwrap());
+        assert!(!mlkit_mode(None, None).unwrap());
+        assert!(!mlkit_mode(Some("exclude"), Some("0.12.0")).unwrap());
+        assert!(mlkit_mode(Some("link"), Some("0.11.0")).unwrap());
+        assert!(mlkit_mode(Some("both"), Some("0.12.0")).is_err());
+    }
 
     #[test]
     fn failure_summary_prefers_the_failed_block() {
