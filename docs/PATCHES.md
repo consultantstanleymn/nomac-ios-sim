@@ -34,7 +34,7 @@ Status words:
 
 ## Fixed upstream, not yet released
 
-On 2026-12-07 the x86Sim maintainer closed five of our reports as completed. The fixes are on x86Sim `main`. The newest release is still 0.11.0, so nomac keeps its own handling until a release has them.
+On 2026-12-07 the x86Sim maintainer closed six of our reports as completed. The fixes are on x86Sim `main`. The newest release is still 0.11.0, so nomac keeps its own handling until a release has them.
 
 | Report | What | Fix |
 |---|---|---|
@@ -44,7 +44,7 @@ On 2026-12-07 the x86Sim maintainer closed five of our reports as completed. The
 | [x86sim#217](https://github.com/x86sim/x86sim/issues/217) | the resources step failed on read-only ML Kit files (mode 0555) | PR #219: read-only resources copy, and a failed step says what failed |
 | [x86sim#218](https://github.com/x86sim/x86sim/issues/218) | a launch lost to the SpringBoard restart after `locale` | PR #221: `locale` waits for the restart and retries a lost launch |
 
-Still open: [x86sim#216](https://github.com/x86sim/x86sim/issues/216), the missing `SQRSHL` instruction (ML Kit still stops the app).
+Also fixed on `main`: [x86sim#216](https://github.com/x86sim/x86sim/issues/216), the missing `SQRSHL` and `UQRSHL` instructions (PR #220, with a pinned dynarmic fix). We have not yet tested whether an ML Kit model now runs. We will test it when a release has the change.
 
 ## Where each LIVE patch lives
 
