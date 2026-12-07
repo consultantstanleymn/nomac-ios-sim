@@ -50,7 +50,7 @@ Typical result: 13 elements in 1.5 KB.
    This rule lets your login run commands as `iossim` only, not as root.
    `nomac run PATH.app` copies the app into `/home/iossim/nomac-inbox`. Your login reads the app (`tar -c`) and `iossim` writes the copy (`tar -x`).
    The path must be a folder whose name ends in `.app` and has only letters, digits and `._-`. Your login must be able to read it.
-3. `cargo build --release`, then copy `target/release/nomac` onto your PATH.
+3. `cargo install nomac`, or `cargo build --release` and copy `target/release/nomac` onto your PATH.
 4. If x86Sim says "Apple's simulator parts" are missing, run `x86sim dev setup sdk --xip PATH_TO_Xcode.xip`. You download the .xip from Apple. `x86sim check` fails without this step.
 5. `nomac doctor`. It prints the x86Sim version, the runtime build and the SDK. It warns when the version is not the tested one.
 

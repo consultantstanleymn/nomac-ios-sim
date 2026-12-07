@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 (2026-12-06)
+
+- Published to crates.io (`cargo install nomac`). The build templates now live inside the crate, so the package builds on its own.
+- No behaviour change.
+
 ## 0.2 (quiet release, 2026-12)
 
 - Works with x86Sim 0.11.0. nomac also works with 0.8.x.

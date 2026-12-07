@@ -23,14 +23,14 @@ nomac is a command-line and MCP layer. It lets coding agents build, run and test
 - x86Sim 0.11.0, installed by you. nomac also works with 0.8.x.
 - About 15 GiB of RAM and about 50 GB of free disk. The iOS runtime is large.
 - Apple's iOS simulator runtime and the Xcode SDK. You download them from Apple. nomac does not ship them. Read the legal note below first.
-- Rust, to build nomac from source. There is no binary release yet.
+- Rust, only if you build from source. A Linux binary is on the [releases page](https://github.com/consultantstanleymn/nomac-ios-sim/releases), and `cargo install nomac` also works.
 
 ## Quick start
 
 1. Install x86Sim 0.11.0 from its [releases page](https://github.com/x86sim/x86sim/releases). Follow its own instructions. We suggest you run it as a separate sandbox user. Script: [scripts/00-create-sandbox-user.sh](scripts/00-create-sandbox-user.sh).
 2. Run `x86sim check`. If it fails with "Apple's simulator parts", run `x86sim dev setup sdk --xip PATH_TO_Xcode.xip`. You download that .xip from Apple.
 3. Create a phone named `work` with x86Sim (see its docs).
-4. Build nomac: `cd nomac && cargo build --release`. Copy `target/release/nomac` onto your PATH.
+4. Install nomac: `cargo install nomac`, or download the binary from the releases page, or build it with `cd nomac && cargo build --release`.
 5. Run `nomac doctor`. It prints the x86Sim version, the runtime build, the SDK and the next fix.
 6. Run `nomac up`, then `nomac run com.example.App`, then `nomac look`.
 
