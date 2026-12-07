@@ -183,7 +183,7 @@ This section is written for coding agents. A plain Markdown copy is at [/ios-on-
 
 | Message | Action |
 |----|----|
-| UIScene life cycle is required | Add `SceneDelegate` and the scene manifest (see `templates/`). |
+| UIScene life cycle is required | Add `SceneDelegate` and the scene manifest (see `nomac/templates/`). |
 | A required entitlement is not present | Sign with the entitlements file, then reinstall. |
 | llvm-lipo: not found, exit 127 | Point the lipo shim at the toolset lipo. |
 | ld64.lld segfault | Exclude the ML Kit pods in `react-native.config.js`, then run pod install. |

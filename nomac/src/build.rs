@@ -6,9 +6,9 @@ use crate::look::parse_build_version;
 use crate::runner::Runner;
 use serde_json::{json, Value};
 
-const SCENE_TEMPLATE: &str = include_str!("../../templates/SceneDelegate.swift");
-const SCENE_PLIST: &str = include_str!("../../templates/uiscene-manifest.plist.fragment");
-const MLKIT_CONFIG: &str = include_str!("../../templates/react-native.config.js");
+const SCENE_TEMPLATE: &str = include_str!("../templates/SceneDelegate.swift");
+const SCENE_PLIST: &str = include_str!("../templates/uiscene-manifest.plist.fragment");
+const MLKIT_CONFIG: &str = include_str!("../templates/react-native.config.js");
 
 /// (text in the build log, what it means and the fix)
 pub const KNOWN: &[(&str, &str)] = &[
