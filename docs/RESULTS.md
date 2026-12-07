@@ -82,21 +82,39 @@ Notes:
   The 16 relaunches after a locale change that passed took 20 to 67 s (median 54 s).
 - The load average was 4 to 8 during the runs, from the phone's own processes. No build ran.
 
+## x86Sim 0.12.0 retest (2026-12-07)
+
+Same host (MacBook Pro mid 2015, i7-4770HQ, 15 GiB), phone iPhone 15 Pro, iOS 27.2. nomac 0.2.0 binary through a sandbox user (the nomac 0.3.0 binary then ran `doctor`, a swiftui-sample build and flows F2, F6 and F8 once each on 0.12.0: all passed). The host was often busy (load 9 to 14, an Expo build ran beside some flows), so times are slower than the quiet-host numbers above. Evidence was kept in a local scratch folder; the numbers below are copied from it.
+
+| Item | 0.11.0 | 0.12.0 |
+|---|---|---|
+| First boot, AOT image rebuilt | 87 s | 82 s (1 run, load 14) |
+| After the upgrade | n/a | the AOT image is stale (codegen changed). `x86sim aot update` says `nothing to pre-translate yet`; `x86sim aot --jc ~/.cache/x86sim/jc-<build> build` rebuilds it in 65 s. Simulator builds also need `x86sim dev setup toolchain` (649 s) and `dev setup repair` (19 s) |
+| swiftui-sample `nomac build` | 17 s | 15 s |
+| Flows F1 to F8 | all pass, 10 of 10 | F1, F2, F4, F6, F7, F8 pass once; F3 failed while an Expo build ran |
+| F8 (appearance and locale), quiet host | 7 of 10 pass; flow median 110 s | 5 of 5 pass; flow median 122 s |
+| Relaunch after a locale change | median 54 s, 1 lost launch in 30 | median 21 s, 0 lost in 10 |
+| F3 list scroll, quiet host | 10 of 10 | 5 of 5 (median 20 s). Under an Expo build: 3 of 5 (guess: a race with scroll momentum; 0.11.0 was never tried under load) |
+| ML Kit barcode and text recognition | the app aborts (`unimplemented instruction 4ebd5e10`, `sqrshl.4s`) | both ran |
+| `nomac build --mlkit link` | 885 s | 944 s (flows ran at the same time) |
+
+Not tested on 0.12.0: the Expo keychain screen, the Expo flows F4 (Expo) and F5, a build without nomac's `llvm-lipo` link, and microphone input.
+
 ## What does not work yet
 
-Observed on 0.11.0 today, unless a line says otherwise.
+Observed on 0.12.0 (2026-12-07), unless a line says otherwise.
 
 | Area | What happens | Workaround |
 |---|---|---|
 | Camera | No camera. swiftui-sample shows `Camera: none`: `AVCaptureDevice.default(for: .video)` returns nil. Apple's simulator has no camera either | Use the photo library (`x86sim addmedia FILE`) and an image picker |
 | Microphone | NOT TESTED today. x86Sim's docs say input is silence unless the phone starts with `X86SIM_AUDIO=1`, which records the host microphone | Start the phone with `X86SIM_AUDIO=1` |
-| Google ML Kit | Links, does not run. With `-no_objc_relative_method_lists` an Expo app with ML Kit builds (885 s), installs and launches. Any ML Kit call (text recognition, barcode) then kills the app: x86Sim 0.11.0's arm64 JIT has no `SQRSHL` (vector), which ML Kit's TFLite depthwise convolution uses (one run each, 2026-12-06). Without the flag ld64.lld crashes (llvm/llvm-project#249535) | `nomac build` excludes the ML Kit pods by default, so a call throws an error that JS can catch. `nomac build --mlkit link` links them. The scanner screens do not work either way |
-| Keychain | `SecItemAdd` returns -34018; expo-secure-store says `A required entitlement is not present.` | `nomac build --entitlements FILE` (see the samples' entitlements files) |
-| `do fill` on SwiftUI text fields | `fill` stops: `the focus is on SwiftUI.UIKitTextField "Name" ... the text would land there` | `nomac do type TEXT --into FIELD` |
+| Google ML Kit | Works on x86Sim 0.12.0 (1 run each): barcode `[{"value":"HELLO-MLKIT-42","format":256}]` in 1.8 s, text recognition `HELLO MLKIT 42` in 0.7 s. Needs `nomac build --mlkit link` (944 s build). The linker still crashes without `-no_objc_relative_method_lists` (LLD 23.1.7). On 0.11.0 any ML Kit call killed the app (no `SQRSHL` in the JIT). The camera is still missing, so ML Kit reads images, not live video | Use `nomac build --mlkit link` and give the app an image |
+| Keychain | Works on 0.12.0 for an xtool app without `--entitlements` (F6 passes). On 0.11.0: `SecItemAdd` returned -34018. Expo keychain on 0.12.0: not tested | On 0.11.0 use `nomac build --entitlements FILE` |
+| `do fill` on SwiftUI text fields | Works on 0.12.0 (5 of 5). On 0.11.0 `fill` stopped with `the focus is on SwiftUI.UIKitTextField` | On 0.11.0 use `nomac do type TEXT --into FIELD` |
 | Deep links | iOS asks `Open in "App"?` for a custom scheme. The low-level `openurl` shows no change in the app | `nomac device open URL` taps Open for you |
 | Expo dev client | The launcher shows `Searching for development servers...` and does not connect by itself | open `exp+SLUG://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081` (`flows/f5-expo-dev-client.flow`) |
 | `nomac look` | shows app elements only. A system alert on top (for example the deep-link prompt) is not in its output | `nomac x86sim snapshot` shows the system part |
 | Metro | `x86sim dev metro` and the Metro that `x86sim dev run` starts listen on all interfaces (`*:8081`) | use `nomac metro DIR`: it binds Metro to 127.0.0.1:8081. Stop it with `nomac metro --stop` |
-| Relaunch after a language change | slow (median 54 s), and 3 of 10 F8 runs failed: no app elements within 300 s | relaunch with a larger `--timeout`; draft report to x86Sim not filed |
+| Relaunch after a language change | On 0.12.0 `device locale` waits for the SpringBoard restart (median 39 s, up to 80 s on a loaded host) and the relaunch takes about 21 s (10 of 10). On 0.11.0: median 54 s and 3 of 10 F8 runs failed | none needed on 0.12.0 on a quiet host (10 of 10; one run under load took 71 to 80 s for `locale`). On a loaded host give `device locale` time: nomac allows 300 s |
 | Builds on a busy host | Expo's module scan stops after 5000 ms (2 of the first 4 Expo builds) | `nomac build` raises the limit to 120 s |
 | react-native-skia, Reanimated delayed `entering` | NOT TESTED today | none |

@@ -135,6 +135,26 @@ fn flow_runs_and_writes_junit() {
 }
 
 #[test]
+fn a_junit_write_error_keeps_the_flow_result() {
+    let fx = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
+    let (code, v) = nomac(
+        &[
+            "test",
+            &format!("{}/ok.flow", fx),
+            "--junit",
+            "/nonexistent-dir-for-nomac/out.xml",
+        ],
+        &[],
+    );
+    assert_eq!(code, 0, "{}", v);
+    assert_eq!(v["data"]["passed"], 3);
+    assert!(v["data"]["warning"]
+        .as_str()
+        .unwrap()
+        .contains("could not write"));
+}
+
+#[test]
 fn mcp_lists_and_calls_tools() {
     use std::io::Write;
     use std::process::Stdio;
@@ -272,9 +292,12 @@ fn unknown_version_falls_back_when_compact_is_refused() {
 
 #[test]
 fn doctor_reports_the_version_and_runtime() {
-    let (_, v) = nomac(&["doctor"], &new_env());
-    assert_eq!(v["data"]["x86sim"]["version"], "0.11.0");
-    assert_eq!(v["data"]["x86sim"]["tested"], "0.11.0");
+    let (_, v) = nomac(
+        &["doctor"],
+        &[("FAKE_NEW", "1"), ("FAKE_VERSION", "0.12.0")],
+    );
+    assert_eq!(v["data"]["x86sim"]["version"], "0.12.0");
+    assert_eq!(v["data"]["x86sim"]["tested"], "0.12.0");
     assert!(v["data"]["x86sim"]["runtime"]
         .as_str()
         .unwrap()
@@ -290,11 +313,65 @@ fn doctor_reports_the_version_and_runtime() {
 fn doctor_warns_on_another_version() {
     let (_, v) = nomac(
         &["doctor"],
-        &[("FAKE_NEW", "1"), ("FAKE_VERSION", "0.12.0")],
+        &[("FAKE_NEW", "1"), ("FAKE_VERSION", "0.11.0")],
     );
-    assert!(v["data"]["warning"].as_str().unwrap().contains("0.12.0"));
+    assert!(v["data"]["warning"].as_str().unwrap().contains("0.11.0"));
     let (_, v) = nomac(&["doctor"], &[]);
     assert!(v["data"]["warning"].as_str().unwrap().contains("unknown"));
+}
+
+#[test]
+fn doctor_flags_builds_that_are_not_ready_on_0_12() {
+    let (_, v) = nomac(
+        &["doctor"],
+        &[
+            ("FAKE_NEW", "1"),
+            ("FAKE_VERSION", "0.12.0"),
+            ("FAKE_DEV_NOT_READY", "1"),
+        ],
+    );
+    let c = v["data"]["checks"].as_array().unwrap();
+    let b = c.iter().find(|c| c["name"] == "dev_builds").unwrap();
+    assert_eq!(b["ok"], false);
+    assert!(b["detail"]
+        .as_str()
+        .unwrap()
+        .contains("dev setup toolchain"));
+    // Ready builds and older versions add no such check.
+    let (_, v) = nomac(
+        &["doctor"],
+        &[("FAKE_NEW", "1"), ("FAKE_VERSION", "0.12.0")],
+    );
+    assert!(!v["data"]["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["name"] == "dev_builds"));
+    let (_, v) = nomac(
+        &["doctor"],
+        &[
+            ("FAKE_NEW", "1"),
+            ("FAKE_VERSION", "0.11.0"),
+            ("FAKE_DEV_NOT_READY", "1"),
+        ],
+    );
+    assert!(!v["data"]["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["name"] == "dev_builds"));
+}
+
+#[test]
+fn doctor_prints_the_aot_command_without_failing() {
+    let (_, v) = nomac(
+        &["doctor"],
+        &[("FAKE_NEW", "1"), ("FAKE_VERSION", "0.12.0")],
+    );
+    let c = v["data"]["checks"].as_array().unwrap();
+    let a = c.iter().find(|c| c["name"] == "aot").unwrap();
+    assert_eq!(a["ok"], true);
+    assert!(a["detail"].as_str().unwrap().contains("aot --jc"));
 }
 
 #[test]
@@ -631,9 +708,9 @@ fn build_patches_lists_the_registry() {
     let p = v["data"]["patches"].as_array().unwrap();
     assert!(p
         .iter()
-        .any(|x| x["id"] == "ld-host" && x["status"] == "live"));
+        .any(|x| x["id"] == "ld-host" && x["status"] == "live-before-0.12.0"));
     assert!(p.iter().any(|x| x["status"] == "obsolete"));
-    assert_eq!(v["data"]["tested_on"], "0.11.0");
+    assert_eq!(v["data"]["tested_on"], "0.12.0");
 }
 
 #[test]

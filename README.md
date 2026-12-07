@@ -4,7 +4,7 @@ nomac is a command-line and MCP layer. It lets coding agents build, run and test
 
 **Credit first.** nomac uses [x86Sim](https://github.com/x86sim/x86sim). We did not write the simulator. x86Sim does the hard work: it runs Apple's iOS simulator runtime on Linux. nomac is a small wrapper that gives an agent short commands, JSON output and fixed exit codes.
 
-**Status: quiet release 0.2. Works with x86Sim 0.11.0.** It is early software. It was tested on one machine (see "Measured results").
+**Status: quiet release 0.3. Tested with x86Sim 0.12.0.** It also works with 0.11.0 and 0.8.x. It is early software. It was tested on one machine (see "Measured results").
 
 ## What works and what does not yet
 
@@ -12,7 +12,7 @@ nomac is a command-line and MCP layer. It lets coding agents build, run and test
 |---|---|
 | Start a phone, launch an app, tap, type, scroll | No camera |
 | Read the screen as a short list of elements | No microphone by default |
-| Assert text on screen, take a screenshot | No Google ML Kit in simulator builds |
+| Assert text on screen, take a screenshot | Google ML Kit only with `build --mlkit link` (x86Sim 0.12.0 or newer) |
 | Build an Expo, React Native or SwiftUI app for the simulator | Slow: the CPU draws the screen |
 | Run a flow file and write a JUnit report | One phone at a time on 15 GiB of RAM |
 | Serve the same actions as an MCP server | You must download Apple's runtime and SDK yourself |
@@ -20,14 +20,14 @@ nomac is a command-line and MCP layer. It lets coding agents build, run and test
 ## Requirements
 
 - A Linux x86-64 machine. nomac was tested on Fedora 44. Check the x86Sim page for its exact needs.
-- x86Sim 0.11.0, installed by you. nomac also works with 0.8.x.
+- x86Sim 0.12.0, installed by you. nomac also works with 0.11.0 and 0.8.x.
 - About 15 GiB of RAM and about 50 GB of free disk. The iOS runtime is large.
 - Apple's iOS simulator runtime and the Xcode SDK. You download them from Apple. nomac does not ship them. Read the legal note below first.
 - Rust, only if you build from source. A Linux binary is on the [releases page](https://github.com/consultantstanleymn/nomac-ios-sim/releases), and `cargo install nomac` also works.
 
 ## Quick start
 
-1. Install x86Sim 0.11.0 from its [releases page](https://github.com/x86sim/x86sim/releases). Follow its own instructions. We suggest you run it as a separate sandbox user. Script: [scripts/00-create-sandbox-user.sh](scripts/00-create-sandbox-user.sh).
+1. Install x86Sim 0.12.0 from its [releases page](https://github.com/x86sim/x86sim/releases). Follow its own instructions. We suggest you run it as a separate sandbox user. Script: [scripts/00-create-sandbox-user.sh](scripts/00-create-sandbox-user.sh).
 2. Run `x86sim check`. If it fails with "Apple's simulator parts", run `x86sim dev setup sdk --xip PATH_TO_Xcode.xip`. You download that .xip from Apple.
 3. Create a phone named `work` with x86Sim (see its docs).
 4. Install nomac: `cargo install nomac`, or download the binary from the releases page, or build it with `cd nomac && cargo build --release`.
@@ -77,7 +77,7 @@ Every command prints one JSON object: `{"ok":true,"data":{...},"ms":330}`. Add `
 | `do VERB ARGS` | Verbs: tap, long-press, type, fill, drag, scroll, scroll-to, swipe, set-value, key, press, open, app, home, lock, openurl, terminate. Flags: `--verify`, `--unsafe`, `--timeout S`. |
 | `expect TARGET` | Assert on screen. Exit 1 when false. |
 | `shot [OUT.png]` | Screenshot. Blocked when a name on your deny list is in the accessibility text (not the pixels). |
-| `build DIR` | Patch a throwaway copy, build for the simulator, check the SDK. Flags: `--entitlements F`, `--mlkit link` (link Google ML Kit; it cannot run yet), `--timeout S`. `build --patches` lists the patches. |
+| `build DIR` | Patch a throwaway copy, build for the simulator, check the SDK. Flags: `--entitlements F`, `--mlkit link` (link Google ML Kit; its model code runs on x86Sim 0.12.0 or newer), `--timeout S`. `build --patches` lists the patches. |
 | `device ACTION` | Deep link, location, permissions, appearance, locale, keychain reset. |
 | `test FLOW` | Run a flow file. Optional `--junit OUT.xml`. |
 | `mcp` | MCP server on stdio. |
@@ -108,7 +108,7 @@ Numbers come from one host: a MacBook Pro mid 2015, i7-4770HQ, 15 GiB RAM, CPU d
 | Phone memory at boot | 4 to 5 GB | 3.34 GB (5.9 GB after 75 minutes of builds and flows, peak 10.4 GB) |
 | Tap plus screenshot | 7 s | median 0.72 s (3 runs) |
 
-The 0.11.0 time to tap and screenshot includes the start of the CLI. Saved states restore a disk state, not RAM, so a restore is not faster than a boot. Source and full tables: [docs/RESULTS.md](docs/RESULTS.md), table "x86Sim 0.8.1 versus 0.11.0", and the flow results.
+The 0.11.0 time to tap and screenshot includes the start of the CLI. Saved states restore a disk state, not RAM, so a restore is not faster than a boot. Source and full tables: [docs/RESULTS.md](docs/RESULTS.md), table "x86Sim 0.8.1 versus 0.11.0", the flow results and the 0.12.0 retest (boot 82 s on a busy host, ML Kit barcode and text recognition ran, relaunch after a locale change median 21 s).
 
 ## Legal note
 

@@ -45,6 +45,7 @@ pub fn cmd_test(args: &mut [String]) -> R {
         .map_err(|e| Fail::usage(format!("cannot read {}: {}", file, e)))?;
     let mut steps = vec![];
     let mut failed: Option<usize> = None;
+    let mut junit_warning: Option<String> = None;
     for (n, line) in text.lines().enumerate() {
         let l = line.trim();
         if l.is_empty() || l.starts_with('#') {
@@ -83,10 +84,16 @@ pub fn cmd_test(args: &mut [String]) -> R {
             x.push_str("</testcase>\n");
         }
         x.push_str("</testsuite>\n");
-        std::fs::write(&p, x).map_err(|e| Fail::new("io", 1, e.to_string()))?;
+        // A junit write error must not throw away the flow result: report it as a warning.
+        if let Err(e) = std::fs::write(&p, x) {
+            junit_warning = Some(format!("could not write {}: {}", p, e));
+        }
     }
     let passed = steps.iter().filter(|s| s["status"] == "pass").count();
-    let d = json!({"flow": file, "passed": passed, "total": steps.len(), "steps": steps});
+    let mut d = json!({"flow": file, "passed": passed, "total": steps.len(), "steps": steps});
+    if let Some(w) = junit_warning {
+        d["warning"] = json!(w);
+    }
     match failed {
         None => Ok(d),
         Some(i) => {

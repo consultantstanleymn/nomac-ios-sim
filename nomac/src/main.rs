@@ -309,6 +309,25 @@ fn cmd_doctor(r: &Runner) -> R {
             }
         }
     }
+    if ver.as_deref().is_some_and(|v| has_0_12_fixes(Some(v))) {
+        if let Ok(st) = r.x86sim(&["dev", "status"], 120) {
+            if let Some(fix) = dev_builds_fix(&format!("{}{}", st.stdout, st.stderr)) {
+                add(
+                    "dev_builds",
+                    false,
+                    format!("simulator builds are not ready. Fix: {}", fix),
+                );
+            }
+        }
+    }
+    if let Some(f) = info.get("aot_fix").and_then(|v| v.as_str()) {
+        // Not a failure: phones boot without the image, only slowly.
+        add(
+            "aot",
+            true,
+            format!("no AOT image, so boots are slow. {}", f),
+        );
+    }
     match r.snapshot(60) {
         Ok(s) => add(
             "device",

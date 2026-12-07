@@ -1,6 +1,6 @@
 # nomac
 
-> nomac is a command-line and MCP layer. It lets coding agents build, run and test iOS apps on Linux, using the x86Sim engine. Quiet release 0.2, works with x86Sim 0.11.0. Not affiliated with Apple. Apple files are downloaded by the user.
+> nomac is a command-line and MCP layer. It lets coding agents build, run and test iOS apps on Linux, using the x86Sim engine. Quiet release 0.3, tested with x86Sim 0.12.0 (also works with 0.11.0 and 0.8.x). Not affiliated with Apple. Apple files are downloaded by the user.
 
 nomac uses x86Sim (https://github.com/x86sim/x86sim). The x86Sim authors wrote the simulator. nomac wraps it with short commands, JSON output and fixed exit codes.
 
@@ -18,6 +18,6 @@ nomac uses x86Sim (https://github.com/x86sim/x86sim). The x86Sim authors wrote t
 
 - Start: `nomac up`. Loop: `nomac run`, `look`, `do`, `expect`, `shot`. MCP: `nomac mcp`.
 - Exit codes: 0 ok, 1 assertion, 2 usage, 3 device busy, 4 timeout, 5 setup.
-- Limits: no camera, no microphone by default, no Google ML Kit in simulator builds, slow CPU drawing, one phone on 15 GiB of RAM.
+- Limits: no camera, no microphone by default, Google ML Kit only with `build --mlkit link` on x86Sim 0.12.0 or newer, slow CPU drawing, one phone on 15 GiB of RAM.
 - Measured on one host (i7-4770HQ, 15 GiB), single runs: boot 87 s with x86Sim 0.11.0 and an AOT image (268 s with 0.8.1), phone memory 3.34 GB at boot (4 to 5 GB with 0.8.1), tap plus screenshot median 0.72 s of 3 runs (7 s with 0.8.1). Source: docs/RESULTS.md, table "x86Sim 0.8.1 versus 0.11.0".
 - Author: Stanley Sujith Nelavala. Licence: MIT.

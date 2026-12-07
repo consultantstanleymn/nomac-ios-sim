@@ -21,7 +21,7 @@ These errors were seen with nomac 0.2 and x86Sim 0.11.0 on one machine. Run `nom
 
 ## Known limits
 
-No camera. No microphone by default. No Google ML Kit in simulator builds. See [../README.md](../README.md).
+No camera. No microphone by default. Google ML Kit only with `nomac build --mlkit link` on x86Sim 0.12.0 or newer. See [../README.md](../README.md).
 
 ## More help
 

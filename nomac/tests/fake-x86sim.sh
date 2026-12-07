@@ -25,6 +25,9 @@ case "$1" in
   privacy) [ -n "$FAKE_DEVICE_FAIL" ] && { echo "x86sim privacy: unknown service $3" >&2; exit 1; }; echo "privacy $*" ;;
   ui|locale|keychain|location) echo "ok $*" ;;
   listapps) if [ -n "$FAKE_NEW" ]; then case "$*" in *--json*) cat "$fx/listapps.json"; exit 0 ;; esac; fi; echo "com.example.app  User  Example" ;;
+  dev) if [ "$2" = status ]; then
+      if [ -n "$FAKE_DEV_NOT_READY" ]; then printf 'update  xtool              commit a installed, x86Sim pins b\n        -> x86sim dev setup toolchain\nmode: full\nsimulator builds: not ready   real devices: not ready\n'; else printf 'ok      Swift              Swift 6.4.2\nmode: full\nsimulator builds: ready   real devices: not ready\n'; fi
+    else echo "did $*"; fi ;;
   device) echo "work booted" ;;
   sim) echo "sim $2 ok"; if [ -n "$FAKE_OFF" ]; then touch "$FAKE_OFF.on"; fi ;;
   *) echo "unknown $*" >&2; exit 2 ;;

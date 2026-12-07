@@ -107,7 +107,9 @@ pub fn device_argv(args: &[String]) -> Result<Vec<String>, Fail> {
 pub fn cmd_device(r: &Runner, args: &mut [String]) -> R {
     let argv = device_argv(args)?;
     let refs: Vec<&str> = argv.iter().map(|s| s.as_str()).collect();
-    let o = r.x86sim(&refs, 120)?;
+    // x86Sim 0.12.0 waits up to 120 s for the SpringBoard restart after a locale change; give it more.
+    let secs = if argv[0] == "locale" { 300 } else { 120 };
+    let o = r.x86sim(&refs, secs)?;
     let out = format!("{}{}", o.stdout, o.stderr);
     let short: String = out.trim().chars().take(300).collect();
     if o.code != 0 {
@@ -123,7 +125,11 @@ pub fn cmd_device(r: &Runner, args: &mut [String]) -> R {
         }
     }
     if argv[0] == "locale" {
-        d["note"] = json!("a language change restarts SpringBoard 7 to 17 s later and the running app is killed with it. Relaunch with `nomac run BUNDLEID` (it starts the app again if the restart took it); that takes about 50 s");
+        d["note"] = if crate::ver::has_0_12_fixes(r.version().as_deref()) {
+            json!("x86Sim 0.12.0 waits for the SpringBoard restart (about 40 s). The running app is killed with it: relaunch with `nomac run BUNDLEID`, which takes about 20 s")
+        } else {
+            json!("a language change restarts SpringBoard 7 to 17 s later and the running app is killed with it. Relaunch with `nomac run BUNDLEID` (it starts the app again if the restart took it); that takes about 50 s")
+        };
     }
     Ok(d)
 }

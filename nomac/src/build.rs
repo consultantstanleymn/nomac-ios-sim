@@ -18,13 +18,13 @@ pub const KNOWN: &[(&str, &str)] = &[
     ("llvm-lipo: No such file or directory", "No llvm-lipo on PATH. nomac build links the SDK toolset lipo (lipo-path); run nomac build again."),
     ("ld64.lld: ", "The linker crashed. If it names MLKit, build with `nomac build --mlkit link` (adds -no_objc_relative_method_lists), or exclude the ML Kit pods (templates/react-native.config.js)."),
     ("Segmentation fault", "The linker crashed. If it names MLKit, build with `nomac build --mlkit link` (adds -no_objc_relative_method_lists), or exclude the ML Kit pods (templates/react-native.config.js)."),
-    ("xcbuild: Permission denied", "A resources step met read-only pod files (ML Kit ships them as 0555). Run chmod -R u+w ios/Pods, then build again. `nomac build --mlkit link` does this."),
+    ("xcbuild: Permission denied", "x86Sim before 0.12.0: a resources step met read-only pod files (ML Kit ships them as 0555). Run chmod -R u+w ios/Pods, then build again. `nomac build --mlkit link` does this. x86Sim 0.12.0 fixed it."),
     ("Exec format error", "A macOS-only build tool (for example ExpoModulesMacros-tool) must be built for Linux. See docs/PATCHES.md."),
     ("create-stub-xcframework", "expo-modules-jsi calls plain clang. Patch it to copy an arm64 dylib. See docs/PATCHES.md."),
     ("RCTAssert.h' file not found", "Use <React/RCTAssert.h> in react-native-screens. See docs/PATCHES.md."),
     ("install_name", "x86Sim xcbuild.py passes -Xlinker -install_name to the host link. Use -Xswiftc -Xlinker. See docs/PATCHES.md."),
-    ("keychain", "Sign the app with an entitlements file: nomac build --entitlements FILE."),
-    ("unknown argument '--hash-style", "A Linux host link reached ld64.lld (x86Sim ld shim). nomac build installs the ld-host wrapper; run nomac build again."),
+    ("keychain", "x86Sim before 0.12.0 signed apps with no keychain access group. Update x86Sim, or sign with an entitlements file: nomac build --entitlements FILE. On 0.12.0 an xtool app gets a default group; use entitlementsPath in xtool.yml (or CODE_SIGN_ENTITLEMENTS in Xcode projects) for more."),
+    ("unknown argument '--hash-style", "A Linux host link reached ld64.lld (x86Sim ld shim, before 0.12.0). nomac build installs the ld-host wrapper on those versions; run nomac build again, or update x86Sim."),
     ("cannot find 'axisBehavior' in scope", "expo-dev-launcher gates an iOS 27.1 API with compiler(>=6.4). nomac build patches the gate (dev-launcher-sdk-gate)."),
     ("scan-modules` timed out", "Expo's module scan has a 5000 ms limit. nomac build raises it (expo-scan-timeout); build again with nomac build."),
 ];
@@ -138,13 +138,13 @@ pub struct Patch {
     pub why: &'static str,
 }
 
-/// Status on x86Sim 0.11.0 (retested 2026-12-06 on examples/expo-sample and examples/swiftui-sample).
+/// Status on x86Sim 0.12.0 (retested 2026-12-07 on examples/expo-sample and examples/swiftui-sample).
 pub const PATCHES: &[Patch] = &[
-    Patch { id: "ld-host", status: "live", why: "the x86Sim ld shim sends Linux host links (Swift package manifests, for example expo-modules-jsi) to ld64.lld; an ld wrapper next to the toolchain clang sends GNU-style calls to the system linker" },
+    Patch { id: "ld-host", status: "live-before-0.12.0", why: "x86Sim 0.11.0 and older: the ld shim sends Linux host links (Swift package manifests, for example expo-modules-jsi) to ld64.lld; an ld wrapper next to the toolchain clang sends GNU-style calls to the system linker" },
     Patch { id: "dev-launcher-sdk-gate", status: "live-if-matching", why: "expo-dev-launcher 58.1 gates the iOS 27.1 API axisBehavior with compiler(>=6.4), which also matches the 27.0 SDK; use the canImport(SwiftUICore, _version: 8.0.85) gate that @expo/ui uses" },
     Patch { id: "expo-scan-timeout", status: "live-if-matching", why: "expo-modules-autolinking 58.1 stops the @ExpoModule scan after 5000 ms; on a slow host the scan takes longer and the [Expo] Configure project phase fails; raise the limit to 120 s" },
     Patch { id: "uiscene", status: "live-if-missing", why: "iOS 27 needs the UIScene life cycle; Expo SDK 58 templates have a SceneDelegate, older ones do not" },
-    Patch { id: "mlkit-exclude", status: "live-if-used", why: "ld64.lld crashes on Google ML Kit objects (no MH_SUBSECTIONS_VIA_SYMBOLS); the pods are excluded by default because x86Sim 0.11.0 aborts on the NEON SQRSHL instruction in ML Kit inference. `nomac build --mlkit link` links them with -no_objc_relative_method_lists instead" },
+    Patch { id: "mlkit-exclude", status: "live-if-used", why: "ld64.lld crashes on Google ML Kit objects (no MH_SUBSECTIONS_VIA_SYMBOLS); the pods are excluded by default. x86Sim 0.12.0 runs ML Kit model code (0.11.0 aborts on the NEON SQRSHL instruction). `nomac build --mlkit link` links them with -no_objc_relative_method_lists instead" },
     Patch { id: "lipo-path", status: "live", why: "the x86Sim lipo shim runs llvm-lipo from PATH; without LLVM on the host the [CP] Embed Pods Frameworks phase fails (exit 127); link the Darwin SDK toolset lipo as llvm-lipo" },
     Patch { id: "entitlements", status: "on-request", why: "--entitlements FILE signs the app with that file (rcodesign)" },
     Patch { id: "expo-precompiled-env", status: "obsolete", why: "EXPO_USE_PRECOMPILED_MODULES=0 is not needed: pod install works on 0.11.0" },
@@ -283,18 +283,26 @@ pub fn cmd_build(r: &Runner, args: &mut Vec<String>) -> R {
     }
     steps.push(step("detect", "ok", &kind));
 
-    let o = r.shell(LD_HOST_SCRIPT, &[], 30)?;
-    if o.code != 0 {
-        return Err(Fail::new(
-            "patch",
-            1,
-            format!(
-                "ld-host patch failed: {}",
-                tail(&format!("{}{}", o.stdout, o.stderr), 3)
-            ),
+    if crate::ver::has_0_12_fixes(r.version().as_deref()) {
+        steps.push(step(
+            "ld-host",
+            "skipped",
+            "not installed on 0.12.0 and newer, which send Linux host links to the system linker (an existing nomac:ld-host wrapper stays and does no harm)",
         ));
+    } else {
+        let o = r.shell(LD_HOST_SCRIPT, &[], 30)?;
+        if o.code != 0 {
+            return Err(Fail::new(
+                "patch",
+                1,
+                format!(
+                    "ld-host patch failed: {}",
+                    tail(&format!("{}{}", o.stdout, o.stderr), 3)
+                ),
+            ));
+        }
+        steps.push(step("ld-host", "ok", tail(o.stdout.trim(), 2).as_str()));
     }
-    steps.push(step("ld-host", "ok", tail(o.stdout.trim(), 2).as_str()));
 
     let o = r.shell(LIPO_SCRIPT, &[], 30)?;
     if o.code != 0 {
@@ -396,14 +404,14 @@ pub fn cmd_build(r: &Runner, args: &mut Vec<String>) -> R {
                         // The block runs in post_install, so pods that are already installed need another install.
                         let has_pods = r.shell("test -d \"$1/ios/Pods\" && echo y || echo n", &[&dir], 20)?.stdout.trim() == "y";
                         if has_pods {
-                            let o = r.x86sim(&["dev", "pod", &dir, "ios", "install"], secs)?;
+                            let o = r.x86sim(&["dev", "pod", &format!("{}/ios", dir), "install"], secs)?;
                             if o.code != 0 {
                                 return Err(Fail::new("pods", 1, tail(&format!("{}{}", o.stdout, o.stderr), 8))
                                     .hint(match_known(&format!("{}{}", o.stdout, o.stderr)).join("; ")));
                             }
                             steps.push(step("pod-install", "ok", ""));
                         }
-                        steps.push(step("mlkit-link", "ok", "Podfile: -no_objc_relative_method_lists and writable pods. The simulator build links ML Kit, but x86Sim 0.11.0 cannot run its model code yet (see docs/PATCHES.md)"));
+                        steps.push(step("mlkit-link", "ok", "Podfile: -no_objc_relative_method_lists and writable pods. The simulator build links ML Kit. x86Sim 0.12.0 and newer run its model code; 0.11.0 aborts on SQRSHL (see docs/PATCHES.md)"));
                     } else {
                         return Err(Fail::new("patch", 1, "the Podfile has no post_install hook of the expected shape").hint("add templates/podfile-mlkit-link.rb inside post_install by hand"));
                     }
@@ -417,7 +425,7 @@ pub fn cmd_build(r: &Runner, args: &mut Vec<String>) -> R {
                 steps.push(step("mlkit-exclude", "ok", "ML Kit pods excluded (they crash the Linux linker; the simulator has no camera)"));
                 let has_ios = r.shell("test -d \"$1/ios/Pods\" && echo y || echo n", &[&dir], 20)?.stdout.trim() == "y";
                 if has_ios {
-                    let o = r.x86sim(&["dev", "pod", &dir, "ios", "install"], secs)?;
+                    let o = r.x86sim(&["dev", "pod", &format!("{}/ios", dir), "install"], secs)?;
                     if o.code != 0 {
                         return Err(Fail::new("pods", 1, tail(&format!("{}{}", o.stdout, o.stderr), 8))
                             .hint(match_known(&format!("{}{}", o.stdout, o.stderr)).join("; ")));
