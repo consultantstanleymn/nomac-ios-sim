@@ -98,7 +98,16 @@ Same host (MacBook Pro mid 2015, i7-4770HQ, 15 GiB), phone iPhone 15 Pro, iOS 27
 | ML Kit barcode and text recognition | the app aborts (`unimplemented instruction 4ebd5e10`, `sqrshl.4s`) | both ran |
 | `nomac build --mlkit link` | 885 s | 944 s (flows ran at the same time) |
 
-Not tested on 0.12.0: the Expo keychain screen, the Expo flows F4 (Expo) and F5, a build without nomac's `llvm-lipo` link, and microphone input.
+Expo sample on 0.12.0 with the nomac 0.3.0 binary (2026-12-07, single runs):
+
+- Default `nomac build`: 662 s, passed. `ld-host` skipped; `lipo-path`, the dev-launcher gate and the scan-timeout patch applied; `uiscene` skipped (the Expo SDK 58 template has a scene delegate).
+- With the original dev-launcher file the build fails (`cannot find 'axisBehavior' in scope`). With the original autolinking file it fails (`scan-modules timed out after 5000 ms`, 2 of 2 runs). Both patches are still needed.
+- The host has no `llvm-lipo`; `x86sim tool lipo` fails without nomac's link on PATH (`llvm-lipo: No such file or directory`, rc 127). The link is still needed on a host without LLVM. Not seen: the Embed Pods phase calling it in this build.
+- Expo keychain (expo-secure-store) saves, survives a relaunch and reads back without `--entitlements`. The app is signed with `application-identifier` only.
+- F5 dev client and Fast Refresh pass (reload about 1 s). F4 deep link passes on the Expo app only when no other installed app owns the same `sample://` scheme; with SwiftUISample installed the link went to SwiftUISample.
+- In the Tests tab the first tap on a link after a launch did nothing three times; a second tap worked (cause not checked).
+
+Not tested on 0.12.0: a build without nomac's `llvm-lipo` link, and microphone input.
 
 ## What does not work yet
 
@@ -109,7 +118,7 @@ Observed on 0.12.0 (2026-12-07), unless a line says otherwise.
 | Camera | No camera. swiftui-sample shows `Camera: none`: `AVCaptureDevice.default(for: .video)` returns nil. Apple's simulator has no camera either | Use the photo library (`x86sim addmedia FILE`) and an image picker |
 | Microphone | NOT TESTED today. x86Sim's docs say input is silence unless the phone starts with `X86SIM_AUDIO=1`, which records the host microphone | Start the phone with `X86SIM_AUDIO=1` |
 | Google ML Kit | Works on x86Sim 0.12.0 (1 run each): barcode `[{"value":"HELLO-MLKIT-42","format":256}]` in 1.8 s, text recognition `HELLO MLKIT 42` in 0.7 s. Needs `nomac build --mlkit link` (944 s build). The linker still crashes without `-no_objc_relative_method_lists` (LLD 23.1.7). On 0.11.0 any ML Kit call killed the app (no `SQRSHL` in the JIT). The camera is still missing, so ML Kit reads images, not live video | Use `nomac build --mlkit link` and give the app an image |
-| Keychain | Works on 0.12.0 for an xtool app without `--entitlements` (F6 passes). On 0.11.0: `SecItemAdd` returned -34018. Expo keychain on 0.12.0: not tested | On 0.11.0 use `nomac build --entitlements FILE` |
+| Keychain | Works on 0.12.0 for an xtool app without `--entitlements` (F6 passes). On 0.11.0: `SecItemAdd` returned -34018. Expo keychain also works on 0.12.0 without a file (1 run) | On 0.11.0 use `nomac build --entitlements FILE` |
 | `do fill` on SwiftUI text fields | Works on 0.12.0 (5 of 5). On 0.11.0 `fill` stopped with `the focus is on SwiftUI.UIKitTextField` | On 0.11.0 use `nomac do type TEXT --into FIELD` |
 | Deep links | iOS asks `Open in "App"?` for a custom scheme. The low-level `openurl` shows no change in the app | `nomac device open URL` taps Open for you |
 | Expo dev client | The launcher shows `Searching for development servers...` and does not connect by itself | open `exp+SLUG://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081` (`flows/f5-expo-dev-client.flow`) |

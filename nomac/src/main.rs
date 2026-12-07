@@ -6,7 +6,7 @@ use nomac::ver::*;
 use serde_json::{json, Value};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-const HELP: &str = "nomac 0.2.0: agent CLI for the x86Sim iOS simulator on Linux
+const HELP: &str = concat!("nomac ", env!("CARGO_PKG_VERSION"), ": agent CLI for the x86Sim iOS simulator on Linux
 
 usage: nomac [--text] <command> [args]
 
@@ -36,7 +36,7 @@ usage: nomac [--text] <command> [args]
 
 Output: one JSON object {ok,data|error,ms}. Exit: 0 ok, 1 assertion, 2 usage, 3 device busy, 4 timeout, 5 setup.
 Env: NOMAC_USER (default iossim, '-' for none), NOMAC_X86SIM_DIR, NOMAC_PHONE (default work), NOMAC_DENY (comma list).
-";
+");
 
 fn now_ms() -> u128 {
     SystemTime::now()

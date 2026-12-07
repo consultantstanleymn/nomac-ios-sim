@@ -1,0 +1,12 @@
+# F6 (Expo): expo-secure-store save, relaunch, read. Metro must run. SwiftUISample must not be installed (it also owns sample://).
+run com.example.exposample --timeout 300
+device open sample://keychain
+expect "Save secret" --timeout 60
+do type "s3cret-42" --into "Secret"
+do tap "Save secret"
+expect "Keychain: saved" --timeout 30
+do terminate com.example.exposample
+run com.example.exposample --timeout 300
+device open sample://keychain
+expect "Save secret" --timeout 60
+expect "Stored: s3cret-42" --timeout 30

@@ -23,7 +23,7 @@ pub const KNOWN: &[(&str, &str)] = &[
     ("create-stub-xcframework", "expo-modules-jsi calls plain clang. Patch it to copy an arm64 dylib. See docs/PATCHES.md."),
     ("RCTAssert.h' file not found", "Use <React/RCTAssert.h> in react-native-screens. See docs/PATCHES.md."),
     ("install_name", "x86Sim xcbuild.py passes -Xlinker -install_name to the host link. Use -Xswiftc -Xlinker. See docs/PATCHES.md."),
-    ("keychain", "x86Sim before 0.12.0 signed apps with no keychain access group. Update x86Sim, or sign with an entitlements file: nomac build --entitlements FILE. On 0.12.0 an xtool app gets a default group; use entitlementsPath in xtool.yml (or CODE_SIGN_ENTITLEMENTS in Xcode projects) for more."),
+    ("keychain", "x86Sim before 0.12.0 signed apps with no keychain access group. Update x86Sim, or sign with an entitlements file: nomac build --entitlements FILE. On 0.12.0 xtool apps and Expo apps get a default entitlement (the keychain works without a file); use entitlementsPath in xtool.yml (or CODE_SIGN_ENTITLEMENTS) for extra entitlements."),
     ("unknown argument '--hash-style", "A Linux host link reached ld64.lld (x86Sim ld shim, before 0.12.0). nomac build installs the ld-host wrapper on those versions; run nomac build again, or update x86Sim."),
     ("cannot find 'axisBehavior' in scope", "expo-dev-launcher gates an iOS 27.1 API with compiler(>=6.4). nomac build patches the gate (dev-launcher-sdk-gate)."),
     ("scan-modules` timed out", "Expo's module scan has a 5000 ms limit. nomac build raises it (expo-scan-timeout); build again with nomac build."),

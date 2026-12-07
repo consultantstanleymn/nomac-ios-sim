@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 (2026-12-07)
+
+- The keychain hint no longer says Expo needs `--entitlements` on x86Sim 0.12.0: the Expo sample (expo-secure-store) saves and reads without a file (1 run).
+- `nomac help` showed 0.2.0. It now shows the crate version.
+- Docs: the Expo sample was built on 0.12.0 (662 s). The dev-launcher gate, scan-timeout and `lipo-path` patches are still needed; `uiscene` is skipped on the Expo SDK 58 template. Details in `docs/RESULTS.md`.
+
 ## 0.3.0 (2026-12-07)
 
 - Works with x86Sim 0.12.0 and 0.11.0 and 0.8.x (fallbacks kept). x86Sim 0.12.0 was retested with nomac 0.2.0. The 0.3.0 binary then ran once on 0.12.0: `doctor` (no warning), `build` of swiftui-sample (ld-host skipped) and flows F2, F6 and F8, all passed. The other 0.3.0 changes (junit warning, `dev status` check, AOT hint) have unit tests only. `nomac doctor` now warns when the version is not 0.12.0.

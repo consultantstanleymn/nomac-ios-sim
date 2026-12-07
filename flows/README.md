@@ -10,9 +10,10 @@ each line. `#` starts a comment. `nomac test FILE` stops at the first failed ste
 | `f2-form.flow` | swiftui-sample | type into two fields, tap Save, see "Saved" |
 | `f3-list.flow` | swiftui-sample | scroll a 60-item list to item 40, open it |
 | `f4-deep-link.flow` | swiftui-sample | `sample://detail/7` opens item 7 |
-| `f4-deep-link-expo.flow` | expo-sample | the same deep link in the Expo app (Metro must run) |
+| `f4-deep-link-expo.flow` | expo-sample | the same deep link in the Expo app (Metro must run; uninstall swiftui-sample first, it also owns `sample://`) |
 | `f5-expo-dev-client.flow` + `f5-expo-hot-reload.sh` | expo-sample | the dev client loads the bundle from Metro; an edit shows by Fast Refresh |
-| `f6-keychain.flow` | swiftui-sample | a keychain item stays after a relaunch (build with `--entitlements`) |
+| `f6-keychain.flow` | swiftui-sample | a keychain item stays after a relaunch (x86Sim before 0.12.0: build with `--entitlements`) |
+| `f6-keychain-expo.flow` | expo-sample | the same with expo-secure-store (Metro must run; uninstall swiftui-sample first; passed once on 0.12.0 without `--entitlements`) |
 | `f7-location.flow` | swiftui-sample | location permission without a prompt, a set position reaches the app |
 | `f8-appearance-locale.flow` | swiftui-sample | dark mode and French reach the app, then light mode and English again |
 
