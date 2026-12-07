@@ -32,6 +32,20 @@ Status words:
 | new | `dev-launcher-sdk-gate` | expo-dev-launcher 58.1.0 gates the iOS 27.1 API `axisBehavior` with `compiler(>=6.4)`, which also matches the 27.0 SDK: `error: cannot find 'axisBehavior' in scope` | LIVE (when the file matches) | fails in expo-build3; passes after the patch | fixed upstream: [expo/expo#53668](https://github.com/expo/expo/pull/53668), merged 2026-11-17. NOT VERIFIED: which expo-dev-launcher release has it (58.1.0 did not) | Expo uses `canImport(SwiftUICore, _version: 8.0.85)` |
 | new | `expo-scan-timeout` | expo-modules-autolinking 58.1.0 stops the `@ExpoModule` scan after 5000 ms: `` `ExpoModulesMacros scan-modules` timed out after 5000 ms ``, then `script phase '[Expo] Configure project' of ExpoSample failed (exit 1)` | LIVE (when the file matches) | warning in expo-build1, failure in expo-build4; no scan timeout in 4 later builds with the limit at 120 s (expo-build5 to 7, expo-clean) | draft UN-5 (Expo) | Expo makes the limit configurable or larger |
 
+## Fixed upstream, not yet released
+
+On 2026-12-07 the x86Sim maintainer closed five of our reports as completed. The fixes are on x86Sim `main`. The newest release is still 0.11.0, so nomac keeps its own handling until a release has them.
+
+| Report | What | Fix |
+|---|---|---|
+| [x86sim#213](https://github.com/x86sim/x86sim/issues/213) | `fill` on a SwiftUI text field | PR #222 |
+| [x86sim#214](https://github.com/x86sim/x86sim/issues/214) | simulator builds need Xcode's simulated entitlements | PR #219: builds are signed ad hoc with them |
+| [x86sim#215](https://github.com/x86sim/x86sim/issues/215) | build report | closed as completed |
+| [x86sim#217](https://github.com/x86sim/x86sim/issues/217) | read-only ML Kit resources break `xcbuild` | PR #219: read-only resources copy, and a failed step says what failed |
+| [x86sim#218](https://github.com/x86sim/x86sim/issues/218) | a launch lost to the SpringBoard restart after `locale` | PR #221: `locale` waits for the restart and retries a lost launch |
+
+Still open: [x86sim#216](https://github.com/x86sim/x86sim/issues/216), the missing `SQRSHL` instruction (ML Kit still stops the app).
+
 ## Where each LIVE patch lives
 
 | Patch | What `nomac build` changes |
