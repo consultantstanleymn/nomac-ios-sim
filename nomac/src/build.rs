@@ -9,14 +9,16 @@ use serde_json::{json, Value};
 const SCENE_TEMPLATE: &str = include_str!("../templates/SceneDelegate.swift");
 const SCENE_PLIST: &str = include_str!("../templates/uiscene-manifest.plist.fragment");
 const MLKIT_CONFIG: &str = include_str!("../templates/react-native.config.js");
+const MLKIT_LINK_BLOCK: &str = include_str!("../templates/podfile-mlkit-link.rb");
 
 /// (text in the build log, what it means and the fix)
 pub const KNOWN: &[(&str, &str)] = &[
     ("UIScene life cycle is required", "Add a SceneDelegate and the scene manifest. nomac build does this for Expo apps."),
     ("llvm-lipo: not found", "No llvm-lipo on PATH. nomac build links the SDK toolset lipo (lipo-path); run nomac build again."),
     ("llvm-lipo: No such file or directory", "No llvm-lipo on PATH. nomac build links the SDK toolset lipo (lipo-path); run nomac build again."),
-    ("ld64.lld: ", "The linker crashed. If it names MLKit, exclude the ML Kit pods (templates/react-native.config.js), then run pod install."),
-    ("Segmentation fault", "The linker crashed. If it names MLKit, exclude the ML Kit pods (templates/react-native.config.js), then run pod install."),
+    ("ld64.lld: ", "The linker crashed. If it names MLKit, build with `nomac build --mlkit link` (adds -no_objc_relative_method_lists), or exclude the ML Kit pods (templates/react-native.config.js)."),
+    ("Segmentation fault", "The linker crashed. If it names MLKit, build with `nomac build --mlkit link` (adds -no_objc_relative_method_lists), or exclude the ML Kit pods (templates/react-native.config.js)."),
+    ("xcbuild: Permission denied", "A resources step met read-only pod files (ML Kit ships them as 0555). Run chmod -R u+w ios/Pods, then build again. `nomac build --mlkit link` does this."),
     ("Exec format error", "A macOS-only build tool (for example ExpoModulesMacros-tool) must be built for Linux. See docs/PATCHES.md."),
     ("create-stub-xcframework", "expo-modules-jsi calls plain clang. Patch it to copy an arm64 dylib. See docs/PATCHES.md."),
     ("RCTAssert.h' file not found", "Use <React/RCTAssert.h> in react-native-screens. See docs/PATCHES.md."),
@@ -81,6 +83,48 @@ fn step(name: &str, status: &str, detail: &str) -> Value {
     json!({"step": name, "status": status, "detail": detail})
 }
 
+/// The first `FAILED:` block of a build log (the line and the next two), or the last lines.
+/// The last lines of a failed build are often an unrelated note.
+pub fn failure_summary(log: &str) -> String {
+    let lines: Vec<&str> = log.lines().collect();
+    if let Some(i) = lines
+        .iter()
+        .position(|l| l.contains("FAILED:") || l.contains("xcbuild: error"))
+    {
+        return lines[i..(i + 3).min(lines.len())].join("\n");
+    }
+    tail(log, 6)
+}
+
+/// Adds `block` at the end of the `post_install` hook of a Podfile. Returns None when the
+/// Podfile has no `post_install do |installer|` line or already has the block.
+pub fn patch_podfile(src: &str, block: &str) -> Option<String> {
+    if src.contains("nomac:mlkit-link begin") {
+        return None;
+    }
+    let mut out: Vec<String> = vec![];
+    let mut hook_end: Option<String> = None; // the closing line of the hook: its indent plus "end"
+    let mut done = false;
+    for line in src.lines() {
+        if !done
+            && hook_end.is_none()
+            && line.trim_start().starts_with("post_install do |installer|")
+        {
+            let indent = &line[..line.len() - line.trim_start().len()];
+            hook_end = Some(format!("{}end", indent));
+        } else if !done && hook_end.as_deref() == Some(line) {
+            out.push(block.trim_end_matches('\n').to_string());
+            done = true;
+        }
+        out.push(line.to_string());
+    }
+    if done {
+        Some(out.join("\n") + "\n")
+    } else {
+        None
+    }
+}
+
 fn tail(s: &str, n: usize) -> String {
     let lines: Vec<&str> = s.lines().collect();
     lines[lines.len().saturating_sub(n)..].join("\n")
@@ -100,7 +144,7 @@ pub const PATCHES: &[Patch] = &[
     Patch { id: "dev-launcher-sdk-gate", status: "live-if-matching", why: "expo-dev-launcher 58.1 gates the iOS 27.1 API axisBehavior with compiler(>=6.4), which also matches the 27.0 SDK; use the canImport(SwiftUICore, _version: 8.0.85) gate that @expo/ui uses" },
     Patch { id: "expo-scan-timeout", status: "live-if-matching", why: "expo-modules-autolinking 58.1 stops the @ExpoModule scan after 5000 ms; on a slow host the scan takes longer and the [Expo] Configure project phase fails; raise the limit to 120 s" },
     Patch { id: "uiscene", status: "live-if-missing", why: "iOS 27 needs the UIScene life cycle; Expo SDK 58 templates have a SceneDelegate, older ones do not" },
-    Patch { id: "mlkit-exclude", status: "live-if-used", why: "ld64.lld crashes on Google ML Kit objects; exclude the ML Kit pods from simulator builds" },
+    Patch { id: "mlkit-exclude", status: "live-if-used", why: "ld64.lld crashes on Google ML Kit objects (no MH_SUBSECTIONS_VIA_SYMBOLS); the pods are excluded by default because x86Sim 0.11.0 aborts on the NEON SQRSHL instruction in ML Kit inference. `nomac build --mlkit link` links them with -no_objc_relative_method_lists instead" },
     Patch { id: "lipo-path", status: "live", why: "the x86Sim lipo shim runs llvm-lipo from PATH; without LLVM on the host the [CP] Embed Pods Frameworks phase fails (exit 127); link the Darwin SDK toolset lipo as llvm-lipo" },
     Patch { id: "entitlements", status: "on-request", why: "--entitlements FILE signs the app with that file (rcodesign)" },
     Patch { id: "expo-precompiled-env", status: "obsolete", why: "EXPO_USE_PRECOMPILED_MODULES=0 is not needed: pod install works on 0.11.0" },
@@ -182,7 +226,7 @@ fn dev_build(r: &Runner, dir: &str, secs: u64) -> Result<String, Fail> {
     let log = format!("{}{}", o.stdout, o.stderr);
     if o.code != 0 {
         let fixes = match_known(&log);
-        let mut f = Fail::new("build", 1, tail(&log, 6));
+        let mut f = Fail::new("build", 1, failure_summary(&log));
         if !fixes.is_empty() {
             f = f.hint(format!("known fixes: {}", fixes.join(" | ")));
         }
@@ -213,6 +257,16 @@ pub fn cmd_build(r: &Runner, args: &mut Vec<String>) -> R {
         return Ok(json!({"patches": list, "tested_on": crate::ver::TESTED_X86SIM}));
     }
     let ent = take_val(args, "--entitlements");
+    let mlkit_link = match take_val(args, "--mlkit").as_deref() {
+        None | Some("exclude") => false,
+        Some("link") => true,
+        Some(other) => {
+            return Err(Fail::usage(format!(
+                "--mlkit takes exclude or link, not '{}'",
+                other
+            )))
+        }
+    };
     let secs: u64 = take_val(args, "--timeout")
         .and_then(|v| v.parse().ok())
         .unwrap_or(3600);
@@ -265,7 +319,7 @@ pub fn cmd_build(r: &Runner, args: &mut Vec<String>) -> R {
             == "y";
         if !has_nm {
             let o = r.shell(
-                "cd \"$1\" && npm install --no-audit --no-fund 2>&1 | tail -n 5",
+                "cd \"$1\" || exit 2; out=$(npm install --no-audit --no-fund 2>&1); rc=$?; printf '%s\\n' \"$out\" | tail -n 5; exit $rc",
                 &[&dir],
                 secs,
             )?;
@@ -295,10 +349,66 @@ pub fn cmd_build(r: &Runner, args: &mut Vec<String>) -> R {
             "no" => steps.push(uiscene(r, &dir)?),
             _ => scene_later = true,
         }
-        let ml = r.shell(
-            r#"d="$1"; if grep -q "@react-native-ml-kit/" "$d/package.json"; then if [ -f "$d/react-native.config.js" ]; then if grep -q "ml-kit" "$d/react-native.config.js"; then echo present; else echo manual; fi; else echo need; fi; else echo none; fi"#,
-            &[&dir], 30)?.stdout.trim().to_string();
+        let ml = if mlkit_link {
+            "link".to_string()
+        } else {
+            r.shell(
+                r#"d="$1"; if grep -q "@react-native-ml-kit/" "$d/package.json"; then if [ -f "$d/react-native.config.js" ]; then if grep -q "ml-kit" "$d/react-native.config.js"; then echo present; else echo manual; fi; else echo need; fi; else echo none; fi"#,
+                &[&dir], 30)?.stdout.trim().to_string()
+        };
         match ml.as_str() {
+            "link" => {
+                let uses = r.shell(r#"grep -q "@react-native-ml-kit/" "$1/package.json" && echo y || echo n"#, &[&dir], 20)?.stdout.trim() == "y";
+                let excluded = r.shell(r#"grep -q "ml-kit" "$1/react-native.config.js" 2>/dev/null && echo y || echo n"#, &[&dir], 20)?.stdout.trim() == "y";
+                if !uses {
+                    steps.push(step("mlkit-link", "skipped", "no ML Kit"));
+                } else if excluded {
+                    return Err(Fail::new("patch", 1, "react-native.config.js still excludes the ML Kit pods (an earlier default build wrote it)")
+                        .hint("delete the ml-kit entries from react-native.config.js, then run nomac build --mlkit link again"));
+                } else {
+                    let have = r.shell(r#"test -f "$1/ios/Podfile" && echo y || echo n"#, &[&dir], 20)?.stdout.trim() == "y";
+                    if !have {
+                        // No pipe into tail: its exit code would hide a failed prebuild.
+                        let o = r.shell(r#"cd "$1" || exit 2; out=$(CI=1 npx --no-install expo prebuild -p ios --no-install 2>&1); rc=$?; printf '%s\n' "$out" | tail -n 5; exit $rc"#, &[&dir], secs)?;
+                        if o.code != 0 {
+                            return Err(Fail::new("prebuild", 1, tail(&o.stdout, 5)));
+                        }
+                        // The prebuild is the first time the scene delegate can be checked on a bare app.
+                        let sc = r.shell(SCENE_CHECK, &[&dir], 30)?.stdout.trim().to_string();
+                        if sc == "no" {
+                            steps.push(uiscene(r, &dir)?);
+                            scene_later = false;
+                        } else if sc == "yes" {
+                            scene_later = false;
+                        }
+                    }
+                    let pf = r.shell(r#"cat "$1/ios/Podfile""#, &[&dir], 20)?;
+                    if pf.code != 0 {
+                        return Err(Fail::new("patch", 1, "no ios/Podfile after prebuild"));
+                    }
+                    if pf.stdout.contains("nomac:mlkit-link begin") {
+                        steps.push(step("mlkit-link", "ok", "already in the Podfile"));
+                    } else if let Some(new) = patch_podfile(&pf.stdout, MLKIT_LINK_BLOCK) {
+                        let o = r.shell(r#"printf '%s' "$2" > "$1/ios/Podfile""#, &[&dir, &new], 20)?;
+                        if o.code != 0 {
+                            return Err(Fail::new("patch", 1, "could not write ios/Podfile"));
+                        }
+                        // The block runs in post_install, so pods that are already installed need another install.
+                        let has_pods = r.shell("test -d \"$1/ios/Pods\" && echo y || echo n", &[&dir], 20)?.stdout.trim() == "y";
+                        if has_pods {
+                            let o = r.x86sim(&["dev", "pod", &dir, "ios", "install"], secs)?;
+                            if o.code != 0 {
+                                return Err(Fail::new("pods", 1, tail(&format!("{}{}", o.stdout, o.stderr), 8))
+                                    .hint(match_known(&format!("{}{}", o.stdout, o.stderr)).join("; ")));
+                            }
+                            steps.push(step("pod-install", "ok", ""));
+                        }
+                        steps.push(step("mlkit-link", "ok", "Podfile: -no_objc_relative_method_lists and writable pods. The simulator build links ML Kit, but x86Sim 0.11.0 cannot run its model code yet (see docs/PATCHES.md)"));
+                    } else {
+                        return Err(Fail::new("patch", 1, "the Podfile has no post_install hook of the expected shape").hint("add templates/podfile-mlkit-link.rb inside post_install by hand"));
+                    }
+                }
+            }
             "need" => {
                 let o = r.shell("printf '%s' \"$2\" > \"$1/react-native.config.js\"", &[&dir, MLKIT_CONFIG], 30)?;
                 if o.code != 0 {
@@ -366,6 +476,36 @@ O=$(ls "$HOME"/.local/share/x86sim-dev/toolchains/*/usr/bin/llvm-objdump 2>/dev/
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn failure_summary_prefers_the_failed_block() {
+        let log = "a\nFAILED: step one\nxcbuild: Permission denied (os error 13)\nmore\nnote: _Nonnull\nlast";
+        let s = failure_summary(log);
+        assert!(s.starts_with("FAILED: step one"));
+        assert!(s.contains("Permission denied"));
+        assert!(!s.contains("_Nonnull"));
+        assert_eq!(failure_summary("x\ny"), "x\ny");
+    }
+
+    #[test]
+    fn podfile_gets_the_block_once_at_the_end_of_post_install() {
+        let pf = "target 'App' do\n  post_install do |installer|\n    react_native_post_install(\n      installer\n    )\n  end\nend\n";
+        let block = "    # nomac:mlkit-link begin\n    x\n    # nomac:mlkit-link end\n";
+        let out = patch_podfile(pf, block).unwrap();
+        let react = out.find("react_native_post_install").unwrap();
+        let b = out.find("nomac:mlkit-link begin").unwrap();
+        let end = out.rfind("  end\nend").unwrap();
+        assert!(react < b && b < end);
+        assert!(patch_podfile(&out, block).is_none());
+        assert!(patch_podfile("target 'App' do\nend\n", block).is_none());
+        // A hook at column 0 with an inner block at two spaces: the block goes at the end of the hook.
+        let pf0 = "post_install do |installer|\n  installer.pods_project.targets.each do |t|\n    t\n  end\nend\ntarget 'X' do\n  foo\n  end\n";
+        let out0 = patch_podfile(pf0, block).unwrap();
+        assert!(
+            out0.find("nomac:mlkit-link begin").unwrap() > out0.find("    t\n  end\n").unwrap()
+        );
+        assert!(out0.find("nomac:mlkit-link begin").unwrap() < out0.find("target 'X'").unwrap());
+    }
 
     #[test]
     fn matches_known_failures() {

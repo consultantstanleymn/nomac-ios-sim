@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2 (2026-12-06)
+
+- `nomac build --mlkit link`: links Google ML Kit into a simulator build (adds `-no_objc_relative_method_lists` and writable pods to the Podfile). The default stays to exclude ML Kit, because x86Sim 0.11.0 cannot run its model code.
+- A build error now shows the first `FAILED:` block, not the last lines of the log. New known failure: `xcbuild: Permission denied`.
+- `nomac metro` starts `expo start --dev-client --localhost` for Expo apps, which have no `react-native start`. It stops waiting when Metro exits and shows the end of its log.
+
 ## 0.2.1 (2026-12-06)
 
 - Published to crates.io (`cargo install nomac`). The build templates now live inside the crate, so the package builds on its own.

@@ -77,7 +77,7 @@ Every command prints one JSON object: `{"ok":true,"data":{...},"ms":330}`. Add `
 | `do VERB ARGS` | Verbs: tap, long-press, type, fill, drag, scroll, scroll-to, swipe, set-value, key, press, open, app, home, lock, openurl, terminate. Flags: `--verify`, `--unsafe`, `--timeout S`. |
 | `expect TARGET` | Assert on screen. Exit 1 when false. |
 | `shot [OUT.png]` | Screenshot. Blocked when a name on your deny list is in the accessibility text (not the pixels). |
-| `build DIR` | Patch a throwaway copy, build for the simulator, check the SDK. Flags: `--entitlements F`, `--timeout S`. `build --patches` lists the patches. |
+| `build DIR` | Patch a throwaway copy, build for the simulator, check the SDK. Flags: `--entitlements F`, `--mlkit link` (link Google ML Kit; it cannot run yet), `--timeout S`. `build --patches` lists the patches. |
 | `device ACTION` | Deep link, location, permissions, appearance, locale, keychain reset. |
 | `test FLOW` | Run a flow file. Optional `--junit OUT.xml`. |
 | `mcp` | MCP server on stdio. |

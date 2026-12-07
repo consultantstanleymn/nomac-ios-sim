@@ -18,9 +18,19 @@ cd -- "$d" || exit 2
 # CI=1 turns off Fast Refresh.
 unset CI
 export BROWSER=none EXPO_NO_TELEMETRY=1
-setsid npx react-native start --host 127.0.0.1 --port 8081 > "$m/metro.log" 2>&1 < /dev/null &
+# The Expo template has no @react-native-community/cli, so `react-native start` cannot run there.
+if grep -q '"expo"' package.json; then
+  # Node resolves "localhost" to ::1 on some hosts; Expo's --localhost binds that name, so ask for IPv4 first.
+  export NODE_OPTIONS="--dns-result-order=ipv4first"
+  setsid npx expo start --dev-client --localhost --port 8081 > "$m/metro.log" 2>&1 < /dev/null &
+else
+  setsid npx react-native start --host 127.0.0.1 --port 8081 > "$m/metro.log" 2>&1 < /dev/null &
+fi
 echo $! > "$m/metro.pid"
 echo $!"#;
+
+/// Runs as the sandbox user. $1 is the PID. Prints "up", or "down" and the last lines of the Metro log.
+pub const ALIVE_SCRIPT: &str = r#"if kill -0 "$1" 2>/dev/null; then echo up; else echo down; tail -n 6 "$HOME/.cache/nomac/metro.log" 2>/dev/null; fi"#;
 
 /// Runs as the sandbox user. Stops the Metro session that START_SCRIPT made, by its PID.
 pub const STOP_SCRIPT: &str = r#"m="$HOME/.cache/nomac"; p=$(cat "$m/metro.pid" 2>/dev/null)
@@ -66,6 +76,21 @@ pub fn cmd_metro(r: &Runner, args: &mut Vec<String>) -> R {
     let pid = o.stdout.trim().to_string();
     let t0 = Instant::now();
     while !answers() {
+        let st = r.shell(ALIVE_SCRIPT, &[&pid], 20)?;
+        if st.stdout.trim_start().starts_with("down") {
+            let log: String = st
+                .stdout
+                .trim_start()
+                .trim_start_matches("down")
+                .trim()
+                .to_string();
+            return Err(Fail::new(
+                "metro",
+                1,
+                format!("Metro exited before it answered: {}", log),
+            )
+            .hint("read ~/.cache/nomac/metro.log of the sandbox user"));
+        }
         if t0.elapsed() >= Duration::from_secs(secs) {
             return Err(Fail::timeout(format!(
                 "Metro did not answer on 127.0.0.1:{} within {}s",
@@ -89,6 +114,9 @@ mod tests {
         assert!(START_SCRIPT.contains("--host 127.0.0.1 --port 8081"));
         assert!(!START_SCRIPT.contains("0.0.0.0"));
         assert!(START_SCRIPT.contains("unset CI"));
+        // The Expo branch binds "localhost": it must resolve to 127.0.0.1, which answers() checks.
+        assert!(START_SCRIPT.contains("expo start --dev-client --localhost"));
+        assert!(START_SCRIPT.contains("--dns-result-order=ipv4first"));
         // Stop by PID (the session), never by name.
         assert!(STOP_SCRIPT.contains("kill -TERM -- \"-$p\""));
         assert!(!STOP_SCRIPT.contains("pkill"));

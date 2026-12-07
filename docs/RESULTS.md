@@ -90,7 +90,7 @@ Observed on 0.11.0 today, unless a line says otherwise.
 |---|---|---|
 | Camera | No camera. swiftui-sample shows `Camera: none`: `AVCaptureDevice.default(for: .video)` returns nil. Apple's simulator has no camera either | Use the photo library (`x86sim addmedia FILE`) and an image picker |
 | Microphone | NOT TESTED today. x86Sim's docs say input is silence unless the phone starts with `X86SIM_AUDIO=1`, which records the host microphone | Start the phone with `X86SIM_AUDIO=1` |
-| Google ML Kit | NOT BUILT today. On 0.8.1, ld64.lld crashed when it linked ML Kit objects | `nomac build` excludes the ML Kit pods; the scanner screens do not work |
+| Google ML Kit | Links, does not run. With `-no_objc_relative_method_lists` an Expo app with ML Kit builds (885 s), installs and launches. Any ML Kit call (text recognition, barcode) then kills the app: x86Sim 0.11.0's arm64 JIT has no `SQRSHL` (vector), which ML Kit's TFLite depthwise convolution uses (one run each, 2026-12-06). Without the flag ld64.lld crashes (llvm/llvm-project#249535) | `nomac build` excludes the ML Kit pods by default, so a call throws an error that JS can catch. `nomac build --mlkit link` links them. The scanner screens do not work either way |
 | Keychain | `SecItemAdd` returns -34018; expo-secure-store says `A required entitlement is not present.` | `nomac build --entitlements FILE` (see the samples' entitlements files) |
 | `do fill` on SwiftUI text fields | `fill` stops: `the focus is on SwiftUI.UIKitTextField "Name" ... the text would land there` | `nomac do type TEXT --into FIELD` |
 | Deep links | iOS asks `Open in "App"?` for a custom scheme. The low-level `openurl` shows no change in the app | `nomac device open URL` taps Open for you |
