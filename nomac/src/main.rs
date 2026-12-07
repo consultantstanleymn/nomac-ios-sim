@@ -669,6 +669,7 @@ fn cmd_run(r: &Runner, args: &mut Vec<String>) -> R {
         }
     }
     let mut fronted = false;
+    let mut last_try = t0;
     loop {
         if let Ok(s) = r.snapshot(60) {
             let c = compact(&s, false, 0);
@@ -680,6 +681,17 @@ fn cmd_run(r: &Runner, args: &mut Vec<String>) -> R {
             if !fronted && t0.elapsed() > Duration::from_secs(10) {
                 let _ = r.x86sim(&["app", &bundle], 60);
                 fronted = true;
+                last_try = Instant::now();
+            } else if fronted && last_try.elapsed() > Duration::from_secs(30) {
+                // SpringBoard can restart after a language change and take the app with it. Then the one
+                // request above is lost, and nothing starts the app again (measured: 1 hang in 30 relaunches).
+                if let Ok(st) = r.x86sim(&["app-state", &bundle], 30) {
+                    if needs_relaunch(&format!("{}{}", st.stdout, st.stderr)) {
+                        let _ = r.x86sim(&["launch", &bundle], 90);
+                        let _ = r.x86sim(&["app", &bundle], 60);
+                    }
+                }
+                last_try = Instant::now();
             }
         }
         if t0.elapsed() >= Duration::from_secs(secs) {
@@ -693,6 +705,11 @@ fn cmd_run(r: &Runner, args: &mut Vec<String>) -> R {
         }
         std::thread::sleep(Duration::from_secs(3));
     }
+}
+
+/// True when `x86sim app-state` says the app is installed and not running.
+fn needs_relaunch(app_state: &str) -> bool {
+    app_state.contains("not running")
 }
 
 fn cmd_sdk(r: &Runner, args: &mut [String]) -> R {
@@ -858,6 +875,15 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn relaunch_only_when_the_app_is_not_running() {
+        assert!(needs_relaunch(
+            "installed, not running\nlast exit: SIGKILL at 2026-12-06 21:57:38"
+        ));
+        assert!(!needs_relaunch("installed, running (pid 31604)"));
+        assert!(!needs_relaunch(""));
+    }
+
     use super::*;
 
     #[test]

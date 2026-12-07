@@ -123,7 +123,7 @@ pub fn cmd_device(r: &Runner, args: &mut [String]) -> R {
         }
     }
     if argv[0] == "locale" {
-        d["note"] = json!("apps read the new language at their next start: relaunch the app with `nomac run BUNDLEID`");
+        d["note"] = json!("a language change restarts SpringBoard 7 to 17 s later and the running app is killed with it. Relaunch with `nomac run BUNDLEID` (it starts the app again if the restart took it); that takes about 50 s");
     }
     Ok(d)
 }
